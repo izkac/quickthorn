@@ -627,6 +627,17 @@ Appearance SHALL offer the six named accents and a custom color as one keyboard-
 - **WHEN** a user enters `#12`
 - **THEN** an example of a valid code is shown and the previous accent stays in use
 
+### Requirement: Date and time formats are chosen in Appearance
+Appearance SHALL offer **Date format** with Standard, European, British, US, ISO and Custom, each named format with an example, and **Time format** with a 24-hour and a 12-hour choice. Custom SHALL show Order, Separator and Year controls that start from the format in use, and a live example. Every choice SHALL save at once and apply to open panes without a restart. A refused write SHALL return the controls to the stored value and show the reason.
+
+#### Scenario: Custom starts from the current format
+- **WHEN** the date format is US and the user chooses Custom
+- **THEN** the controls show month-day-year, slash and four digits, and nothing is written until one of them changes
+
+#### Scenario: A refused save
+- **WHEN** saving a date format fails
+- **THEN** the control shows the stored format again with the reason
+
 ### Requirement: Style and device-dark choices
 Appearance SHALL offer Style as Standard or Modern above the theme choices with one sentence explaining the effect. When System is the stored theme, it SHALL also offer which theme to use when the device is dark: Dark or Night Quickthorn for Standard, Carbon or Harbor for Modern. The light theme SHALL be Daylight for Standard and Porcelain for Modern. The toolbar SHALL use the same names. Both SHALL apply immediately, work with the keyboard, offer a reset to default and be found by Settings search under plain words including brightness, glare, contrast and night.
 

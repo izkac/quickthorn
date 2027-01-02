@@ -30,6 +30,7 @@ import type {
   QueryResult,
 } from "../generated/api";
 import { formatBytes } from "../panel/format";
+import { formatDateTime } from "../dateTimeFormat";
 
 /** One page, matching the core-side result bound. */
 export const FILE_TOOL_PAGE_LEN = 256;
@@ -123,7 +124,7 @@ export function metadataFieldText(
   }
   // Signed Unix epoch seconds; rendered in UTC so the value never depends on
   // where the machine thinks it is.
-  return new Date(Number(value) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC");
+  return formatDateTime(new Date(Number(value) * 1000), { seconds: true, utc: true });
 }
 
 /**

@@ -1,4 +1,5 @@
 //! Bounded terminal text. Ratatui performs the grapheme/cell clipping.
+use quickthorn_api::TimeFormat;
 use ratatui::{buffer::Buffer, layout::Rect, style::Style, text::Line};
 
 pub(crate) fn width(text: &str) -> usize {
@@ -197,6 +198,86 @@ impl Columns {
     }
 }
 
+thread_local! {
+    // The chosen formats, set wherever the app reads the settings. Dates are drawn by
+    // plain helpers in many modules, all on the thread that draws the screen.
+    static DATE_FORMAT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    static TIME_FORMAT: std::cell::Cell<TimeFormat> = const { std::cell::Cell::new(TimeFormat::Hours24) };
+}
+
+pub(crate) fn set_date_time_formats(ui: &quickthorn_api::UiSettingsSnapshot) {
+    DATE_FORMAT.with(|format| {
+        if *format.borrow() != ui.date_format {
+            format.replace(ui.date_format.clone());
+        }
+    });
+    TIME_FORMAT.set(ui.time_format);
+}
+
+/// `pattern` is a stored `ui.date_format`; `standard` is the terminal's own look.
+pub(crate) fn date_in(pattern: &str, year: i64, month: i64, day: i64) -> String {
+    let pattern = if pattern.contains("DD") {
+        pattern
+    } else {
+        "YYYY-MM-DD"
+    };
+    pattern
+        .replace("YYYY", &format!("{year:04}"))
+        .replace("YY", &format!("{:02}", year.rem_euclid(100)))
+        .replace("MM", &format!("{month:02}"))
+        .replace("DD", &format!("{day:02}"))
+}
+
+/// A time of day on the chosen clock.
+pub(crate) fn time_of_day(seconds: i64, with_seconds: bool) -> String {
+    let seconds = seconds.rem_euclid(86_400);
+    let (hour, minute) = (seconds / 3_600, seconds % 3_600 / 60);
+    let tail = if with_seconds {
+        format!("{minute:02}:{:02}", seconds % 60)
+    } else {
+        format!("{minute:02}")
+    };
+    match TIME_FORMAT.get() {
+        TimeFormat::Hours24 => format!("{hour:02}:{tail}"),
+        TimeFormat::Hours12 => format!(
+            "{:02}:{tail} {}",
+            (hour + 11) % 12 + 1,
+            if hour < 12 { "AM" } else { "PM" }
+        ),
+    }
+}
+
+/// Columns a date with hours and minutes needs at most.
+pub(crate) fn date_time_width() -> usize {
+    match TIME_FORMAT.get() {
+        TimeFormat::Hours24 => 16,
+        TimeFormat::Hours12 => 19,
+    }
+}
+
+/// A stored UTC timestamp (`2026-09-06T13:02:05Z`); anything else is shown as it is.
+pub(crate) fn stored_time(value: &str) -> String {
+    let number = |range| {
+        value
+            .get(range)
+            .and_then(|part: &str| part.parse::<i64>().ok())
+    };
+    match (
+        number(0..4),
+        number(5..7),
+        number(8..10),
+        number(11..13),
+        number(14..16),
+    ) {
+        (Some(year), Some(month), Some(day), Some(hour), Some(minute)) if value.ends_with('Z') => {
+            let date = DATE_FORMAT.with(|format| date_in(&format.borrow(), year, month, day));
+            let time = time_of_day(hour * 3_600 + minute * 60, false);
+            format!("{date} {time} UTC")
+        }
+        _ => value.to_owned(),
+    }
+}
+
 pub(crate) fn modified(seconds: Option<i64>) -> String {
     let Some(seconds) = seconds else {
         return "-".into();
@@ -214,12 +295,37 @@ pub(crate) fn modified(seconds: Option<i64>) -> String {
     if !(0..=9999).contains(&year) {
         return "-".into();
     }
-    format!("{year:04}-{month:02}-{date:02}")
+    DATE_FORMAT.with(|format| date_in(&format.borrow(), year, month, date))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_and_times_follow_the_chosen_formats() {
+        let afternoon = 1_788_699_725; // 2026-09-06 13:02:05 UTC
+        for (pattern, shown) in [
+            ("standard", "2026-09-06"),
+            ("DD.MM.YYYY", "06.09.2026"),
+            ("MM/DD/YY", "09/06/26"),
+            ("YYYY-MM-DD", "2026-09-06"),
+        ] {
+            DATE_FORMAT.with(|format| format.replace(pattern.into()));
+            assert_eq!(modified(Some(afternoon)), shown);
+        }
+        assert_eq!(time_of_day(afternoon, true), "13:02:05");
+        TIME_FORMAT.set(TimeFormat::Hours12);
+        assert_eq!(time_of_day(afternoon, true), "01:02:05 PM");
+        assert_eq!(
+            stored_time("2026-09-06T13:02:05Z"),
+            "2026-09-06 01:02 PM UTC"
+        );
+        assert_eq!(stored_time("soon"), "soon");
+        assert_eq!(time_of_day(0, false), "12:00 AM");
+        assert_eq!(time_of_day(43_200, false), "12:00 PM");
+        assert_eq!(date_time_width(), "2026-09-06 12:00 PM".len());
+    }
 
     #[test]
     fn pane_details_wrap_preserves_zero_width_graphemes_without_utf8_slicing() {

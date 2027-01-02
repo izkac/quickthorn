@@ -11,6 +11,7 @@ import { query } from "../api";
 import { coreCommands } from "../coreCommandGateway";
 import type { GitBlameAnswer, GitFileHistoryPage, GitHistoryCommit } from "../generated/api";
 import { VCS_POLL_MS } from "./vcsChanges";
+import { formatDateTime } from "../dateTimeFormat";
 
 /** Commits one window shows; the core answers at most 50. */
 export const HISTORY_WINDOW = 50;
@@ -18,7 +19,7 @@ export const HISTORY_WINDOW = 50;
 /** Lines one Blame press covers; the core allows up to 500. */
 export const BLAME_WINDOW = 40;
 
-const when = (seconds: number) => new Date(seconds * 1000).toLocaleString();
+const when = (seconds: number) => formatDateTime(new Date(seconds * 1000), { seconds: true });
 const short = (oid: string) => oid.slice(0, 8);
 
 /** What a screen reader says for a commit row. */

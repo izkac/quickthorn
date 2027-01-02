@@ -1161,6 +1161,13 @@ density; icons are clamped inside the row, so Large does not make Compact rows
 taller. The same setting is available through
 `quickthorn-cli settings set ui.icon_size large`.
 
+**Date format** and **Time format** set how dates and times look in every list and
+dialog. Choose Standard (`06 Sep 2026`), European, British, US or ISO, or **Custom**
+to pick the order, the separator and a two- or four-digit year. A narrow Modified
+column drops the time but keeps the full date in the format you chose. The terminal
+app uses the same choice; its Standard is `2026-09-06`. Date pickers keep your
+system's format.
+
 ### Folder tree
 
 Use the folder tree to browse several branches of a drive, share or connection

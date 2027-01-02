@@ -64,6 +64,8 @@ const CONTRACT_CONTROLS: readonly {
   { id: "appearance.accent", section: "appearance", label: "Accent color" },
   { id: "appearance.density", section: "appearance", label: "Density" },
   { id: "appearance.icon-size", section: "appearance", label: "Icon size" },
+  { id: "appearance.date-format", section: "appearance", label: "Date format" },
+  { id: "appearance.time-format", section: "appearance", label: "Time format" },
   { id: "appearance.icon-sets", section: "appearance", label: "Icon sets" },
   { id: "appearance.cursor-style", section: "appearance", label: "Active row" },
   { id: "appearance.selection-style", section: "appearance", label: "Selected rows" },

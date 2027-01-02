@@ -582,7 +582,10 @@ impl ManagedFolders {
                 lines.extend(page.issues.iter().cloned());
             }
             Some(Window::Plan(ManagedPlanWindow::Ready { rows, expires, .. })) => {
-                lines.push(format!("Expires {expires}"));
+                lines.push(format!(
+                    "Expires {}",
+                    crate::presentation::stored_time(expires)
+                ));
                 if let Some(row) = rows.get(self.selected) {
                     lines.extend(row.reasons.iter().map(|reason| native_path(reason)));
                     lines.extend(row.bytes_reason.iter().cloned());
@@ -593,7 +596,7 @@ impl ManagedFolders {
                     lines.push(format!(
                         "{} · Set aside {}",
                         super::format_bytes(row.bytes),
-                        row.quarantined_at
+                        crate::presentation::stored_time(&row.quarantined_at)
                     ));
                 }
                 lines.extend(page.issues.iter().cloned());

@@ -1,8 +1,9 @@
 import { displayPath } from "../nativePath";
 import { For, Show } from "solid-js";
 import type { JobConflict } from "../generated/api";
-import { formatBytes, formatModified } from "../panel/format";
+import { formatBytes } from "../panel/format";
 import { conflictFolder } from "./conflict";
+import { formatDateTime } from "../dateTimeFormat";
 
 type SideKey = "incoming" | "existing";
 
@@ -52,7 +53,7 @@ export function CollisionComparison(props: { collision: JobConflict; compact?: b
             </Show>
           </dd>
           <dt>Modified</dt><dd classList={{ "collision-comparison__value--marked": newer() === side.key }}><Show when={modified()} fallback="Unavailable">{(date) =>
-            <time dateTime={date().toISOString()}>{formatModified(side.facts?.modified)}:{String(date().getSeconds()).padStart(2, "0")}</time>
+            <time dateTime={date().toISOString()}>{formatDateTime(date(), { seconds: true })}</time>
           }</Show>
             <Show when={newer() === side.key}>
               {" "}<span class="collision-comparison__mark" data-mark="newer">Newer</span>

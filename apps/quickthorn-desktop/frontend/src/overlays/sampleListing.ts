@@ -7,7 +7,7 @@ export interface SampleEntry {
   kind: "dir" | "file";
   ext: string;
   size: string;
-  modified: string;
+  modified: Date;
   selected: boolean;
   cursor: boolean;
   hovered?: boolean;
@@ -21,7 +21,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "dir",
     ext: "",
     size: EM_DASH,
-    modified: "06 Sep 2026 08:21",
+    modified: new Date(2026, 8, 6, 8, 21),
     selected: false,
     cursor: false,
   },
@@ -30,7 +30,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "dir",
     ext: "",
     size: EM_DASH,
-    modified: "06 Sep 2026 10:07",
+    modified: new Date(2026, 8, 6, 10, 7),
     selected: false,
     cursor: false,
   },
@@ -39,7 +39,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "file",
     ext: "md",
     size: "12 KB",
-    modified: "06 Sep 2026 11:15",
+    modified: new Date(2026, 8, 6, 11, 15),
     selected: false,
     cursor: true,
   },
@@ -48,7 +48,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "file",
     ext: "pdf",
     size: "142 KB",
-    modified: "06 Sep 2026 13:22",
+    modified: new Date(2026, 8, 6, 13, 22),
     selected: true,
     cursor: false,
   },
@@ -57,7 +57,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "file",
     ext: "csv",
     size: "106 KB",
-    modified: "06 Sep 2026 13:24",
+    modified: new Date(2026, 8, 6, 13, 24),
     selected: false,
     cursor: false,
     hovered: true,
@@ -67,7 +67,7 @@ export const SAMPLE_ENTRIES: readonly SampleEntry[] = [
     kind: "file",
     ext: "png",
     size: "512 KB",
-    modified: "06 Sep 2026 12:48",
+    modified: new Date(2026, 8, 6, 12, 48),
     selected: false,
     cursor: false,
   },

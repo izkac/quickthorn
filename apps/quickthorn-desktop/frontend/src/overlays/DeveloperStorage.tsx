@@ -10,6 +10,7 @@ import {
 import { pickFolder, query } from "../api";
 import type { StorageReport, StorageRequest } from "../generated/api";
 import { formatBytes } from "../panel/format";
+import { formatTime } from "../dateTimeFormat";
 
 const pageSize = 12;
 const btn = "shell-overlay__btn";
@@ -410,7 +411,7 @@ export function DeveloperStorage(props: {
                 <Show when={s().lastCheck}>
                   {(t) => (
                     <span>
-                      Space checked {new Date(t() * 1000).toLocaleTimeString()}
+                      Space checked {formatTime(new Date(t() * 1000), { seconds: true })}
                     </span>
                   )}
                 </Show>

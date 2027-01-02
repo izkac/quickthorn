@@ -2488,6 +2488,8 @@ pub enum SettingsAction {
         /// `ui.pane_split_percent`, `ui.command_dock`, `ui.folder_tree`, `ui.context_menu` (`quickthorn` or `system`),
         /// `ui.mouse_back_button` (`previous` or `parent`), `ui.right_click_selects`,
         /// `ui.exact_sizes`, `ui.folder_brackets`, `ui.confirm_drop`, `ui.keep_marks`, `ui.rename_selects_extension`,
+        /// `ui.date_format` (`standard`, or a pattern like `DD.MM.YYYY`, `MM/DD/YYYY` or `YYYY-MM-DD`),
+        /// `ui.time_format` (`24h` or `12h`),
         /// `ui.background` (`standard` or `modern` for Porcelain, Carbon and Harbor),
         /// `ui.accent` (brass, teal, green, violet, pink, graphite, or a color
         /// like "#2a9d8f"; marks the active pane, current file and focus),
@@ -10203,7 +10205,7 @@ pub fn run_settings_show(store: Option<PathBuf>) -> Result<String, CliError> {
     let (git_enabled, git_dim_ignored, vcs_badge_position) = git_settings(&mut ws, &ctx)?;
     Ok(format!(
         "settings: ui.theme={} ui.first_run_seen={} ui.pane_split_percent={} \
-         ui.fn_bar_hidden={} ui.command_dock={} ui.folder_tree={} ui.context_menu={} ui.mouse_back_button={} ui.right_click_selects={} ui.exact_sizes={} ui.folder_brackets={} ui.confirm_drop={} ui.keep_marks={} ui.rename_selects_extension={} ui.density={} ui.icon_size={} ui.cursor_style={} \
+         ui.fn_bar_hidden={} ui.command_dock={} ui.folder_tree={} ui.context_menu={} ui.mouse_back_button={} ui.right_click_selects={} ui.exact_sizes={} ui.date_format={} ui.time_format={} ui.folder_brackets={} ui.confirm_drop={} ui.keep_marks={} ui.rename_selects_extension={} ui.density={} ui.icon_size={} ui.cursor_style={} \
          ui.selection_style={} ui.selection_opacity={} ui.row_hover={} ui.row_hover_color={} ui.background={} ui.accent={} ui.system_dark_theme={} ui.file_icon_set={} ui.toolbar_icon_set={} ui.folder_color={:?} ui.native_app_icons={} ui.icon_pack={:?} ui.pinned_commands={:?} ui.column_widths={} \
          ui.auto_view={} ui.thumbnail_size={} ui.thumbnail_cache_max_mb={} ui.default_column_set={} \
          keymap.preset={} keymap.quick_search={} tools.editor={:?} tools.shell={:?} tools.terminal={:?} \
@@ -10229,6 +10231,8 @@ pub fn run_settings_show(store: Option<PathBuf>) -> Result<String, CliError> {
         snapshot.ui.mouse_back_button.as_str(),
         snapshot.ui.right_click_selects,
         snapshot.ui.exact_sizes,
+        snapshot.ui.date_format,
+        snapshot.ui.time_format.as_str(),
         snapshot.ui.folder_brackets,
         snapshot.ui.confirm_drop,
         snapshot.ui.keep_marks,
@@ -10357,7 +10361,7 @@ fn vcs_quick_actions_enabled(ws: &mut Workspace, ctx: &DispatchContext) -> Resul
 /// Valid `settings set` field names, in the order `run_settings_show` prints
 /// them — shared by the unknown-field refusal so the two never drift apart.
 const SETTINGS_FIELD_NAMES: &str =
-    "ui.theme, ui.first_run_seen, ui.pane_split_percent, ui.fn_bar_hidden, ui.command_dock, ui.folder_tree, ui.context_menu, ui.mouse_back_button, ui.right_click_selects, ui.exact_sizes, ui.folder_brackets, ui.confirm_drop, ui.keep_marks, ui.rename_selects_extension, ui.density, \
+    "ui.theme, ui.first_run_seen, ui.pane_split_percent, ui.fn_bar_hidden, ui.command_dock, ui.folder_tree, ui.context_menu, ui.mouse_back_button, ui.right_click_selects, ui.exact_sizes, ui.date_format, ui.time_format, ui.folder_brackets, ui.confirm_drop, ui.keep_marks, ui.rename_selects_extension, ui.density, \
      ui.icon_size, ui.cursor_style, ui.selection_style, ui.selection_opacity, ui.row_hover, ui.row_hover_color, ui.background, ui.accent, ui.system_dark_theme, ui.file_icon_set, ui.toolbar_icon_set, ui.folder_color, ui.native_app_icons, ui.icon_pack, ui.pinned_commands, ui.column_widths, \
      ui.auto_view, ui.thumbnail_size, ui.thumbnail_cache_max_mb, ui.default_column_set, \
      keymap.preset, keymap.quick_search, tools.editor, tools.shell, tools.terminal, tools.editor_rules, tools.editor_line_args, tools.open_created_file_in_editor, tools.remote_edit_sync_mode, tools.remote_edit_max_bytes, viewer.default_mode, viewer.wrap_f3, viewer.wrap_quick_view, \
@@ -10614,6 +10618,8 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
     let mut mouse_back_button = None;
     let mut right_click_selects = None;
     let mut exact_sizes = None;
+    let mut date_format = None;
+    let mut time_format = None;
     let mut folder_brackets = None;
     let mut confirm_drop = None;
     let mut keep_marks = None;
@@ -10695,6 +10701,8 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
         "ui.exact_sizes" => {
             exact_sizes = Some(parse_settings_bool(field, value)?);
         }
+        "ui.date_format" => date_format = Some(value.to_owned()),
+        "ui.time_format" => time_format = Some(value.to_owned()),
         "ui.folder_brackets" => {
             folder_brackets = Some(parse_settings_bool(field, value)?);
         }
@@ -10853,6 +10861,8 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
             mouse_back_button,
             right_click_selects,
             exact_sizes,
+            date_format,
+            time_format,
             folder_brackets,
             confirm_drop,
             keep_marks,
