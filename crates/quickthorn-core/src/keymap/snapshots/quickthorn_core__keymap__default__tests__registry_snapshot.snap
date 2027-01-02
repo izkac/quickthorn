@@ -2221,6 +2221,19 @@ expression: rendered
     "bindings": []
   },
   {
+    "id": "file.copy_same_folder",
+    "args_schema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "description": "Explicit \"this command takes no arguments\" marker — Task 3.1's required \"no-args representation\".\n\nA true unit struct: `serde` derives `Deserialize` for it as expecting JSON `null`, so a call carrying any other JSON value (an object, a string, …) fails to deserialize into `NoArgs` and is rejected as a typed [`crate::CoreError::InvalidArguments`] before a handler ever runs — the command-registry spec's \"a command registered as taking no arguments MUST reject a call carrying arguments\", satisfied without a hand-written check.",
+      "title": "NoArgs",
+      "type": "null"
+    },
+    "binding_args_schema": null,
+    "bindings": [
+      "Shift+F5"
+    ]
+  },
+  {
     "id": "file.create",
     "args_schema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -3175,7 +3188,9 @@ expression: rendered
       "type": "null"
     },
     "binding_args_schema": null,
-    "bindings": []
+    "bindings": [
+      "Alt+Enter"
+    ]
   },
   {
     "id": "file.redo",
@@ -14480,6 +14495,19 @@ expression: rendered
     ]
   },
   {
+    "id": "nav.open_in_new_tab",
+    "args_schema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "description": "Explicit \"this command takes no arguments\" marker — Task 3.1's required \"no-args representation\".\n\nA true unit struct: `serde` derives `Deserialize` for it as expecting JSON `null`, so a call carrying any other JSON value (an object, a string, …) fails to deserialize into `NoArgs` and is rejected as a typed [`crate::CoreError::InvalidArguments`] before a handler ever runs — the command-registry spec's \"a command registered as taking no arguments MUST reject a call carrying arguments\", satisfied without a hand-written check.",
+      "title": "NoArgs",
+      "type": "null"
+    },
+    "binding_args_schema": null,
+    "bindings": [
+      "Ctrl+Up"
+    ]
+  },
+  {
     "id": "nav.open_in_other_pane",
     "args_schema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -14880,7 +14908,8 @@ expression: rendered
     },
     "binding_args_schema": null,
     "bindings": [
-      "Ctrl+A"
+      "Ctrl+A",
+      "Ctrl+Num +"
     ]
   },
   {
@@ -14905,7 +14934,9 @@ expression: rendered
       "type": "null"
     },
     "binding_args_schema": null,
-    "bindings": []
+    "bindings": [
+      "Ctrl+Num -"
+    ]
   },
   {
     "id": "select.clear_dir_sizes",
@@ -18993,7 +19024,9 @@ expression: rendered
       "type": "null"
     },
     "binding_args_schema": null,
-    "bindings": []
+    "bindings": [
+      "Ctrl+F1"
+    ]
   },
   {
     "id": "view.details",
@@ -19004,7 +19037,9 @@ expression: rendered
       "type": "null"
     },
     "binding_args_schema": null,
-    "bindings": []
+    "bindings": [
+      "Ctrl+F2"
+    ]
   },
   {
     "id": "view.fold",

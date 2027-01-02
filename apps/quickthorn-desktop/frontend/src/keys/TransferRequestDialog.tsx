@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import type { FolderSearchRow } from "../generated/api";
 import type { TransferRequests } from "../transferRequest";
 import { closeShellDialog } from "../overlays/dialog";
+import { fileNameParts } from "../panel/fileNameParts";
 import { Glyph } from "../overlays/Glyph";
 import { transferRefusal, transferSummary } from "../transferRequestText";
 import { filterText, speedLimitPresets, speedLimitText, speedProfileLabel, verifyUnavailable } from "../transferOptions";
@@ -62,7 +63,12 @@ export function TransferRequestDialog(props: { requests: TransferRequests; resto
       if (focused || state()?.owner !== owner || !dialog?.open) return;
       focused = true;
       input?.focus();
-      input?.select();
+      const s = state();
+      if (!input || !s?.sameFolder || s.draft?.count !== 1) { input?.select(); return; }
+      // Only the name is to be changed: keep the folder and the extension.
+      const name = s.destination.slice(Math.max(s.destination.lastIndexOf("/"), s.destination.lastIndexOf("\\")) + 1);
+      const start = s.destination.length - name.length;
+      input.setSelectionRange(start, start + fileNameParts({ name, is_dir: false }).stem.length);
     });
   });
   createEffect(() => { if (state()?.owner === owner && state()?.accepted) closeShellDialog(dialog); });

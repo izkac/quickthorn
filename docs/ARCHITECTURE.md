@@ -364,6 +364,9 @@ therefore mechanically enforced rather than aspirational.
 | `Ctrl+Z` | Undo the latest safely reversible file job globally |
 | `Alt+Enter` | Properties |
 | `Ctrl+Left/Right` | Open dir under cursor in other pane |
+| `Ctrl+Up` | Open dir under cursor in new tab |
+| `Shift+F5` | Copy under a new name in the same folder |
+| `Ctrl+F1` / `Ctrl+F2` | Compact (brief) / details (full) view |
 | `` Ctrl+` `` | Focus the Command Dock (`cmdline.focus`). The terminal pane also binds `Ctrl+O`. |
 | `Ctrl+E` | Focus the dock and recall the previous command (`cmdline.recall_previous`). |
 | `Ctrl+Enter` / `Ctrl+Shift+Enter` | Insert the cursor name / full local path in the dock (`cmdline.insert_name` / `cmdline.insert_path`). |

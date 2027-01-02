@@ -33,6 +33,7 @@ name, and numbers in names sort by value (`file2` before `file10`).
 | Ctrl+E | Recall a command | Focus the dock and recall the previous command. In the desktop dock, Ctrl+E / Ctrl+X walk back and forward. |
 | Alt+F8 | Command history | Open **History**. Choosing an entry fills the draft. |
 | F3 | View | Internal viewer |
+| Ctrl+F1 / Ctrl+F2 | Brief / full view | Compact / Details view |
 | Ctrl+Shift+F1 | Thumbnails view | Thumbnails view for the active pane (local folders; other locations show file-type icons). Arrow keys move through the grid; Shift+arrows mark. Ctrl+Shift+F1 again returns to the list. |
 | Ctrl+P → Choose Column Set | Custom columns | Built-in sets only: Standard, Media (Dimensions), Permissions (Attributes), Git (the status column shows in every set once `vcs.git` is on). No user-defined columns or plugins. |
 | F4 | Edit | External editor for local files; [tracked local copies](user-guide.md#external-editing-with-f4) for writable SFTP files and archive members |
@@ -41,6 +42,8 @@ name, and numbers in names sort by value (`file2` before `file10`).
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / Cut / Paste | Desktop file clipboard; text fields keep text shortcuts |
 | Ctrl+F4 | Sort by extension | Sort by the Ext column |
 | F5 | Copy | Confirm Copy with an editable destination, initially the other pane; one item can receive a new name |
+| Shift+F5 | Copy under a new name in the same folder | Same: the Copy dialog opens with the file's own path and its name selected. With several items it starts with their folder. |
+| Alt+Enter | Properties | The system's Properties window. Where there is none (an archive member, a remote entry, more than 32 items), Quickthorn shows its own dialog and says why. In the terminal app it shows the pane details, like F12. |
 | F6 | Move / rename | Confirm Move with an editable destination, initially the other pane; one item can receive a new name |
 | Shift+F6 | Rename | Rename in place (desktop also binds **F2**, the Explorer rename key; TC's F2 re-read is Ctrl+R, or F2 under the `vanilla-tc` preset) |
 | F7 | Mkdir | New directory |
@@ -55,7 +58,7 @@ name, and numbers in names sort by value (`file2` before `file10`).
 | Ctrl+PgUp | Parent | Parent |
 | Ctrl+PgDn | Enter archive/dir | Enter dir or archive |
 | Alt+F1 / Alt+F2 | Drive left / right | Locations menu left / right |
-| Ctrl+R | Refresh | Refresh |
+| Ctrl+R | Refresh, keeping the cursor and the selection | Same |
 | Ctrl+U | Swap panels | Swap panes |
 | Ctrl+T / Ctrl+W | New / close tab | New / close tab |
 | Ctrl+D | Directory hotlist | Your favorites only, with groups you can fold. Press Ctrl+D again for recent folders, then open tabs (deviation: the second press does not close it; Escape does). Type to search, or enter a path. The manager is a separate screen |
@@ -65,12 +68,15 @@ name, and numbers in names sort by value (`file2` before `file10`).
 | Space | Select (+ dir size) | Select (+ async dir size) |
 | Alt+Shift+Enter | Count space occupied by all subdirectories | Scan folder space usage recursively (`select.calculate_all_dir_sizes`): retained for instant drill-down, share bars, and in-place subtree rescan; clear via Commands (`select.clear_dir_sizes`) |
 | Num + / − / \* | Pattern select | Same |
+| Ctrl+Num + / − | Select / deselect all | Same (folders included, like Ctrl+A) |
 | Alt+Num + / − | Select / deselect same extension | Same (files only; skips folders and `..`) |
 | Num / | Restore selection | Restore previous selection |
 | Ctrl+A | Select all | Select all |
 | Alt+F7 | Find files | Find files (desktop: while the dialog is open, Alt+F7 hides it and the search keeps running; Alt+F7 again reopens the same search) |
 | Ctrl+M | Multi-rename | Desktop and terminal Multi-rename with presets, mask tokens, and Edit names in the F4 editor |
-| Ctrl+Left / Right | Other panel path | Open cursor dir in other pane |
+| Ctrl+Left / Right | Open the folder under the cursor in the other panel; on a file, the current folder | Same (`..` does nothing) |
+| Ctrl+Up | Open the folder under the cursor in a new tab | Same, archives too. Within a second of typing a file name it goes to the previous match instead. |
+| Middle click on a tab | Close the tab | Same (not the last tab or a locked one) |
 | Ctrl+= (`Ctrl+Equal`) | Target = Source | Open active pane's folder in inactive pane (focus stays) |
 | Ctrl+H | (often custom) | Toggle hidden files |
 | Alt+F5 | Pack | Create a ZIP, 7z, TAR, or TAR compressed with gzip, xz, Zstandard or bzip2 in the other pane. |
@@ -338,7 +344,6 @@ rebind or the vanilla-TC preset where noted.
 | **Ctrl+P** | Copy path to command line | **Commands** by default. With `vanilla-tc`, insert the active pane folder in the Command Dock. | The terminal **Commands** screen has a **Search:** field. **Copy Path to Clipboard** (`file.copy_path`) copies exact paths via the desktop palette or context menu. |
 | **Ctrl+Z** | Edit file comment | **Undo latest safe file job** | Quickthorn does not implement TC's `descript.ion` comment editor. The familiar OS undo chord instead undoes the newest file job on a workspace-global, pane-independent list; press it again for older steps. It refuses changed paths, collisions, active work, and unsupported recovery rather than guessing |
 | **Ctrl+Y**, **Ctrl+Shift+Z** | No file redo (TC has no file undo) | **Redo the step you last undid** | The usual OS redo chords. Any new file job clears what can be redone |
-| **Alt+Enter** | Properties (the OS shell dialog) | **Unbound** | `file.properties` reaches the same place from the right-click menu or the palette: it asks the operating system for its own Properties window, exactly as TC's `Alt+Enter` does on Windows. Where there is no OS window to open — an archive member, a remote entry, more than 32 items, or a seat with no Properties route — Quickthorn opens its own bounded dialog and prints the reason instead. Bind `Alt+Enter` to it if you want TC's chord back |
 | **Alt+F4** | Exit (Windows) | Left to the OS | Window close is a platform convention |
 | **Esc** in the desktop Find dialog | Closes the search dialog (and ends the search) | **Hides** the dialog; the search, its criteria and results stay, and the status bar offers Reopen / Stop | Leaving the dialog must not throw away a running search or its results. Close, the header **×** and a repeated **Alt+F7** behave the same. **Discard search…** in the dialog ends a search for good, after asking. The terminal UI keeps Esc = cancel |
 

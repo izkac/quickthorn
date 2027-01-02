@@ -4109,8 +4109,9 @@ Total Commander keymap and are snapshot-guarded in CI (ADR-0009).
 | `nav.enter` | `Ctrl+PgDn` | Enter the directory under the cursor or mount and enter a [supported archive](user-guide.md#archives) after checking its format signature. A regular file is a no-op |
 | `nav.parent` | `Backspace` `Ctrl+PgUp` | Parent directory; leaving an unused archive mount root unmounts it |
 | `nav.root` | `Ctrl+\` `Ctrl+<` | Topmost reachable folder: the drive or share root on Windows, `/` elsewhere |
-| `nav.refresh` | `Ctrl+R` | Re-read the directory; known rows stay visible until the replacement read completes |
-| `nav.open_in_other_pane` | `Ctrl+Left` `Ctrl+Right` | Takes `{"pane":"left"\|"right"}` |
+| `nav.refresh` | `Ctrl+R` | Re-read the directory; known rows stay visible until the replacement read completes, then the cursor and marks return by name |
+| `nav.open_in_other_pane` | `Ctrl+Left` `Ctrl+Right` | Takes `{"pane":"left"\|"right"}`, the pane to show it in. On a file it shows the source pane's folder; on `..` it is a no-op |
+| `nav.open_in_new_tab` | `Ctrl+Up` | Open the folder or archive under the cursor in a new active tab; a file or `..` is a no-op, and a refused open leaves no tab. Within a second of filename-search input it goes to the previous match |
 | `ui.quick_filter_open` | `Ctrl+F` | Desktop focuses the active pane's live filter input without changing its committed filter |
 | `ui.path_edit_open` | `Ctrl+L` | Desktop turns the active pane's breadcrumb bar into an editable path (native form on Windows); Enter opens it through `folders.open`, Esc cancels. No-op headlessly |
 | `nav.quick_filter` | — | Headless/programmatic filter command; takes `{"pattern":"…"}` |
@@ -4130,15 +4131,16 @@ Total Commander keymap and are snapshot-guarded in CI (ADR-0009).
 | `select.toggle_size` | `Space` | Toggle; on a directory also computes its size (async; cached on the listing; cancel on navigate) |
 | `select.pattern` / `_deselect` | `Num +` / `Num -` | `{"pattern":"*.txt"}` |
 | `select.invert` | `Num *` | |
-| `select.all` | `Ctrl+A` | |
-| `select.clear` | — (pointer; desktop `Esc`) | Clear every mark in the active tab, filtered-out ones too; the cursor stays. What a plain click on pane background runs, and what desktop `Esc` in a pane list runs once no empty filter bar, Type-to-Jump prefix or quick filter is left to clear |
+| `select.all` | `Ctrl+A` `Ctrl+Num +` | |
+| `select.clear` | `Ctrl+Num -` (and pointer; desktop `Esc`) | Clear every mark in the active tab, filtered-out ones too; the cursor stays. What a plain click on pane background runs, and what desktop `Esc` in a pane list runs once no empty filter bar, Type-to-Jump prefix or quick filter is left to clear |
 | `select.range_up` / `.range_down` | `Shift+Up` / `Shift+Down` | Inclusive keyboard range from the core-owned anchor, added to the pre-gesture marks so Insert/Space marks survive (TC; the shipped Shift and `Ctrl+Shift` chords both send `{"additive":true}`; a bare dispatch or `{"additive":false}` replaces visible marks) |
 | `select.range_first` / `.range_last` | `Shift+Home` / `Shift+End` | Range to the first/last visible row; additive like Shift+Up/Down |
 | `select.range_page_up` / `.range_page_down` | `Shift+PgUp` / `Shift+PgDn` | Range by the frontend-injected viewport height; additive like Shift+Up/Down |
 | `select.range_to` | — (pointer) | `{"index":N,"additive":false}`; Shift-click replace / Ctrl+Shift-click add |
 | `select.context_prepare` | — (pointer/menu) | Capture the marked batch, or the pointed row alone when unmarked; prints `context-scope: <json>` from `quickthorn-cli workspace exec`. Pair with `select.context_validate`. `{"folder":true}` captures the current folder instead (no index, marks untouched; the scope carries `folder`), which stays valid until the tab, path or listing changes |
 | `select.context_release` | — (menu closed) | `{"token":N}`; end the matching menu scope after dismissal or action. Marks and cursor stay in place. A stale or unknown token changes nothing |
-| `shell.open_terminal` | `F9` | Open a platform terminal with cwd = active pane path (local OS only); override with `QUICKTHORN_TERMINAL` || `file.copy` / `file.move` | `F5` / `F6` | Submit the chosen paths to the other pane, as a job. Optional `{"destination":{"pane":…,"tab":N,"path":"…","source_id":N?,"row":{"index":N,"generation":N,"entry_token":"…"?}?}}` is a captured drop target (the same shape as `ImportFiles.destination`): a real child directory row targets that child; no row, or a file or symlink row, targets that pane's folder; the `..` row, a changed tab/folder/listing, a replaced row or the active pane itself refuses with no job |
+| `shell.open_terminal` | `F9` | Open a platform terminal with cwd = active pane path (local OS only); override with `QUICKTHORN_TERMINAL` || `file.copy_same_folder` | `Shift+F5` | UI entry-point: the frontends open the Copy dialog from `{"PrepareTransfer":{"operation":"Copy","same_folder":true}}`, whose draft names the one chosen item's own path, or the pane's folder for several |
+| `file.copy` / `file.move` | `F5` / `F6` | Submit the chosen paths to the other pane, as a job. Optional `{"destination":{"pane":…,"tab":N,"path":"…","source_id":N?,"row":{"index":N,"generation":N,"entry_token":"…"?}?}}` is a captured drop target (the same shape as `ImportFiles.destination`): a real child directory row targets that child; no row, or a file or symlink row, targets that pane's folder; the `..` row, a changed tab/folder/listing, a replaced row or the active pane itself refuses with no job |
 | `file.pack` | `Alt+F5` | `{"name":"…"}` selects the [format](user-guide.md#archives) by extension. Packs chosen paths into a new archive in the other pane. For AES-256 ZIP, supply `encryption` with method `aes256` and `encrypt_names: false`, plus the write-only `password` through stdin. |
 | `archive.unlock` | Unbound | `{"archive":"…","password":"…"}` on workspace stdin. Verify and remember a password for the absolute archive VPath. Retry the original command afterward. |
 | `archive.forget_passwords` | Unbound | Clear remembered archive passwords in the current workspace. |
@@ -4529,8 +4531,8 @@ are cached past results; querying them does not probe current availability.
   handoffs need OS-accessible paths, so archive members and unsupported remote files must be
   copied locally first
 - **Properties, Open With, Copy Path and Copy Names:** `file.properties`, `file.open_with`,
-  `file.copy_path` and `file.copy_names` are in the right-click menu and the command palette,
-  with no default chord. `file.properties` asks the operating system for its own Properties
+  `file.copy_path` and `file.copy_names` are in the right-click menu and the command palette;
+  only `file.properties` has a default chord (`Alt+Enter`). `file.properties` asks the operating system for its own Properties
   window for the chosen files, and falls back to Quickthorn's bounded dialog — with the reason printed
   in it — when an entry has no OS path, the set exceeds the platform's 32-item bound, or the
   route is not reachable. The decision is all or nothing: one archive member or remote entry

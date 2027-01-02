@@ -916,7 +916,13 @@ impl Workspace {
         let index = self.column(side).active_index();
         let file = self.column(side).active().file()?;
         let (tab, target) = (file.id(), file.path().clone());
+        let place = file.place();
         self.navigate_tab(side, index, target.clone(), HistoryMode::Refresh)?;
+        // Total Commander's Ctrl+R keeps the cursor and the marks. The ids
+        // belong to the replaced listing, so both are found again by name.
+        if let Some(tab) = self.column_mut(side).tab_mut(index) {
+            tab.file_mut()?.restore_place(place);
+        }
         self.refresh_tab_vcs_ancestry(side, tab, &target);
         self.git_changes.markers.rescan_tabs([tab]);
         Ok(())
@@ -959,8 +965,9 @@ impl Workspace {
     /// under the SOURCE pane's cursor into `target_side` — the source is
     /// structurally `target_side.other()` (see [`PaneSide::other`]'s doc
     /// comment), not whatever the workspace's active side happens to be, so
-    /// the command behaves the same regardless of which side is active. A
-    /// no-op under the same conditions as [`Self::enter`].
+    /// the command behaves the same regardless of which side is active. On an
+    /// ordinary file it shows the source pane's own folder there, like Total
+    /// Commander. A no-op without a cursor row and on the parent entry.
     pub fn open_in_other_pane(&mut self, target_side: PaneSide) -> Result<()> {
         let source_side = target_side.other();
         let source = self.column(source_side).active();
@@ -985,7 +992,65 @@ impl Workspace {
         if let Some(archive) = cursor_archive_path(source) {
             self.mount_and_navigate_archive(target_side, index, archive)?;
             self.queue_first_row_landing(target_side, index);
+            return Ok(());
         }
+        if source
+            .file()
+            .is_ok_and(|file| file.cursor_row_within_epoch().is_some())
+        {
+            let route = source.route();
+            self.navigate_route(target_side, route)?;
+            self.queue_first_row_landing(target_side, self.column(target_side).active_index());
+        }
+        Ok(())
+    }
+
+    /// `nav.open_in_new_tab` (`Ctrl+Up`): open the directory or archive under
+    /// the active pane's cursor in a new active tab of the same pane. In find
+    /// results a file hit opens its folder. A no-op under the same conditions
+    /// as [`Self::enter`]. Within a second of typing a filename, `Ctrl+Up`
+    /// keeps its older meaning and goes to the previous match.
+    ///
+    /// # Errors
+    /// Whatever opening the target refuses with; no tab is left behind.
+    pub fn open_in_new_tab(&mut self) -> Result<()> {
+        let side = self.active_side;
+        let searching = self
+            .active_tab()
+            .file()
+            .is_ok_and(|file| file.quick_search.in_use(self.clock.now()));
+        if searching {
+            return self.quick_search(quickthorn_api::QuickSearchArgs {
+                action: quickthorn_api::QuickSearchAction::Previous,
+                text: None,
+                pane: None,
+                tab: None,
+                source_id: None,
+            });
+        }
+        let hit = self.active_fed_view().map(|view| view.cursor_hit());
+        let source = self.column(side).active();
+        let (folder, archive) = match hit {
+            Some(None) => return Ok(()),
+            Some(Some(hit)) if hit.is_dir => (Some(hit.path), None),
+            Some(Some(hit)) => (self.parent_target(&hit.path), None),
+            None => (cursor_target(source), cursor_archive_path(source)),
+        };
+        if folder.is_none() && archive.is_none() {
+            return Ok(());
+        }
+        self.new_tab(side)?;
+        let index = self.column(side).active_index();
+        let opened = match (folder, archive) {
+            (Some(folder), _) => self.navigate_tab(side, index, folder, HistoryMode::Push),
+            (None, Some(archive)) => self.mount_and_navigate_archive(side, index, archive),
+            (None, None) => Ok(()),
+        };
+        if let Err(error) = opened {
+            self.discard_failed_tab(side, index)?;
+            return Err(error);
+        }
+        self.queue_first_row_landing(side, index);
         Ok(())
     }
 
@@ -3362,6 +3427,144 @@ mod tests {
         );
         assert!(!is_exact_mount(&ws, &vp("/data/outer.zip/inner.zip")));
         assert!(!is_exact_mount(&ws, &vp("/data/outer.zip")));
+    }
+
+    /// What the next `ListWindow` sees: queued landings applied.
+    fn settled_names(ws: &mut Workspace, side: PaneSide) -> (Option<String>, Vec<String>) {
+        wait_tab_complete(ws, side);
+        let file = ws.column_mut(side).active_mut().file_mut().expect("file");
+        file.try_rebind_pending();
+        let ids: Vec<_> = file.selection().iter().copied().collect();
+        let mut marks: Vec<_> = file
+            .rows_within_epoch(&ids)
+            .expect("live marks")
+            .into_iter()
+            .map(|row| row.name)
+            .collect();
+        marks.sort();
+        (file.cursor_row_within_epoch().map(|row| row.name), marks)
+    }
+
+    fn side_path(ws: &Workspace, side: PaneSide) -> VPath {
+        let file = ws.column(side).active().file().expect("file");
+        file.path().clone()
+    }
+
+    /// Total Commander's Ctrl+R keeps the cursor and the marks; a file that
+    /// is gone loses its mark. Twice in a row, before the list is read, too.
+    #[test]
+    fn refresh_keeps_the_cursor_and_the_marks() {
+        let vfs = Arc::new(
+            FakeVfs::builder()
+                .dir("/a")
+                .file("/a/one.txt", 1)
+                .file("/a/three.txt", 1)
+                .file("/a/two.txt", 1)
+                .dir("/b")
+                .build(),
+        );
+        let mut mounts = quickthorn_vfs::MountTable::new();
+        mounts.mount(VPath::root(), Arc::clone(&vfs) as _);
+        let mut ws = Workspace::new(mounts, vp("/a"), vp("/b")).expect("workspace must open");
+        wait_tab_complete(&ws, PaneSide::Left);
+        ws.select_all().expect("mark all");
+        cursor_to_row_named(&mut ws, PaneSide::Left, "two.txt");
+        vfs.delete(&vp("/a/one.txt"), quickthorn_vfs::DeleteMode::Single)
+            .expect("remove");
+
+        ws.refresh().expect("refresh");
+        ws.refresh().expect("refresh again");
+
+        assert_eq!(
+            settled_names(&mut ws, PaneSide::Left),
+            (
+                Some("two.txt".to_owned()),
+                vec!["three.txt".to_owned(), "two.txt".to_owned()]
+            )
+        );
+    }
+
+    /// Total Commander: Ctrl+Left/Right on a file shows the current folder.
+    #[test]
+    fn open_in_other_pane_on_a_file_shows_the_source_folder() {
+        let vfs = FakeVfs::builder()
+            .dir("/a")
+            .file("/a/note.txt", 1)
+            .dir("/b")
+            .build();
+        let mut ws = workspace(vfs, "/a", "/b");
+        cursor_to_row_named(&mut ws, PaneSide::Left, "note.txt");
+
+        ws.open_in_other_pane(PaneSide::Right).expect("open");
+
+        assert_eq!(side_path(&ws, PaneSide::Right), vp("/a"));
+        assert_eq!(side_path(&ws, PaneSide::Left), vp("/a"));
+        assert_eq!(ws.active_side(), PaneSide::Left);
+    }
+
+    #[test]
+    fn open_in_new_tab_opens_folders_and_archives_and_ignores_files() {
+        let vfs = FakeVfs::builder()
+            .dir("/a")
+            .dir("/a/sub")
+            .file("/a/note.txt", 1)
+            .file_with_content("/a/pack.zip", fixture_zip_with_member("in.txt", b"x"))
+            .file_with_content("/a/torn.zip", b"not a zip".to_vec())
+            .dir("/b")
+            .build();
+        let mut ws = workspace(vfs, "/a", "/b");
+
+        for (row, opened) in [("sub", "/a/sub"), ("pack.zip", "/a/pack.zip")] {
+            cursor_to_row_named(&mut ws, PaneSide::Left, row);
+            ws.open_in_new_tab().expect("open in new tab");
+            assert_eq!(ws.column(PaneSide::Left).tabs().len(), 2, "{row}");
+            assert_eq!(side_path(&ws, PaneSide::Left), vp(opened));
+            ws.close_active_tab().expect("close");
+            assert_eq!(side_path(&ws, PaneSide::Left), vp("/a"), "{row}");
+        }
+
+        cursor_to_row_named(&mut ws, PaneSide::Left, "note.txt");
+        ws.open_in_new_tab().expect("a file is a no-op");
+        assert_eq!(ws.column(PaneSide::Left).tabs().len(), 1);
+
+        cursor_to_row_named(&mut ws, PaneSide::Left, "torn.zip");
+        ws.open_in_new_tab().expect_err("a broken archive refuses");
+        assert_eq!(
+            ws.column(PaneSide::Left).tabs().len(),
+            1,
+            "a failed open leaves no tab behind"
+        );
+    }
+
+    /// Right after typing a name Ctrl+Up still goes to the previous match.
+    #[test]
+    fn open_in_new_tab_yields_to_a_filename_search_in_use() {
+        let clock = crate::clock::test_support::LocalTestClock::new();
+        let vfs = FakeVfs::builder()
+            .dir("/a")
+            .dir("/a/apple")
+            .dir("/a/apricot")
+            .dir("/b")
+            .build();
+        let mut ws = workspace(vfs, "/a", "/b");
+        ws.clock = Arc::new(clock.clone());
+        ws.quick_search(quickthorn_api::QuickSearchArgs {
+            action: quickthorn_api::QuickSearchAction::Text,
+            text: Some("ap".into()),
+            pane: None,
+            tab: None,
+            source_id: None,
+        })
+        .expect("type");
+
+        ws.open_in_new_tab().expect("previous match");
+        assert_eq!(ws.column(PaneSide::Left).tabs().len(), 1);
+        let (cursor, _) = settled_names(&mut ws, PaneSide::Left);
+        assert_eq!(cursor.as_deref(), Some("apricot"));
+
+        clock.advance(std::time::Duration::from_secs(1));
+        ws.open_in_new_tab().expect("open");
+        assert_eq!(side_path(&ws, PaneSide::Left), vp("/a/apricot"));
     }
 
     /// workspace-session: open-in-other-pane mounts when source cursor is on archive.

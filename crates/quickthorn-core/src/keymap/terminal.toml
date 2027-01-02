@@ -19,6 +19,12 @@ command = "queue.panel_open"
 chord = "F12"
 command = "ui.pane_details_open"
 
+# The system Properties window belongs to the desktop app; here the same
+# chord shows the details of the pane and the row under the cursor.
+[[binding]]
+chord = "Alt+Enter"
+command = "ui.pane_details_open"
+
 [[binding]]
 chord = "+"
 command = "select.pattern"

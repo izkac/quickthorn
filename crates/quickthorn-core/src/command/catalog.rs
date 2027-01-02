@@ -235,6 +235,12 @@ fn build_phase2a_commands() -> Vec<CommandMeta> {
             Some("Ctrl+Right"),
         ),
         CommandMeta::new::<NoArgs>(
+            CommandId::new("nav.open_in_new_tab"),
+            "Open Under Cursor in New Tab",
+            Category::Navigation,
+            Some("Ctrl+Up"),
+        ),
+        CommandMeta::new::<NoArgs>(
             CommandId::new("nav.match_other_pane"),
             "Match Other Pane to Active Folder",
             Category::Navigation,
@@ -283,8 +289,8 @@ fn build_phase2a_commands() -> Vec<CommandMeta> {
             Category::Panel,
             Some("Ctrl+Shift+F1"),
         ),
-        CommandMeta::new::<NoArgs>(CommandId::new("view.details"), "Details View", Category::Panel, None),
-        CommandMeta::new::<NoArgs>(CommandId::new("view.compact"), "Compact View", Category::Panel, None),
+        CommandMeta::new::<NoArgs>(CommandId::new("view.details"), "Details View", Category::Panel, Some("Ctrl+F2")),
+        CommandMeta::new::<NoArgs>(CommandId::new("view.compact"), "Compact View", Category::Panel, Some("Ctrl+F1")),
         CommandMeta::new::<NoArgs>(CommandId::new("view.tiles"), "Tiles View", Category::Panel, None),
         CommandMeta::new::<NoArgs>(CommandId::new("view.thumbnails"), "Thumbnails View", Category::Panel, None),
         CommandMeta::new::<NoArgs>(CommandId::new("view.timeline"), "Timeline View", Category::Panel, None),
@@ -725,6 +731,14 @@ fn build_phase2a_commands() -> Vec<CommandMeta> {
             Category::File,
             Some("F5"),
         ),
+        // UI entry point: the frontend opens the Copy dialog with the chosen
+        // item's own path in it, ready for a new name.
+        CommandMeta::new::<NoArgs>(
+            CommandId::new("file.copy_same_folder"),
+            "Copy in Same Folder",
+            Category::File,
+            Some("Shift+F5"),
+        ),
         CommandMeta::new::<Option<crate::command::TransferArgs>>(
             CommandId::new("file.move"),
             "Move to Other Pane",
@@ -811,7 +825,7 @@ fn build_phase2a_commands() -> Vec<CommandMeta> {
             CommandId::new("file.properties"),
             "Properties",
             Category::File,
-            None,
+            Some("Alt+Enter"),
         )
         .with_description(
             "Opens the operating system's Properties dialog for the chosen files; \
@@ -2816,9 +2830,8 @@ mod tests {
     /// a successful no-op execute, same precedent as `palette.open` /
     /// `ui.settings_open`). The registry is what makes them discoverable in
     /// the palette, bindable in a keymap, and label-able in the desktop
-    /// context menu. `NoArgs`, `File` category, and NO default binding —
-    /// Total Commander's Alt+Enter/Ctrl+Q chords are already taken here, so
-    /// palette- and menu-reachable is the whole contract for this slice.
+    /// context menu. `NoArgs` and `File` category; Properties has Total
+    /// Commander's Alt+Enter, Open With has no default binding.
     /// Dispatch behavior (succeeds, mutates nothing) lives in
     /// `workspace::commands`'s tests.
     #[test]
@@ -2827,9 +2840,9 @@ mod tests {
         let no_args_schema =
             schemars::gen::SchemaGenerator::default().into_root_schema_for::<NoArgs>();
 
-        for (id, title) in [
-            ("file.properties", "Properties"),
-            ("file.open_with", "Open With"),
+        for (id, title, binding) in [
+            ("file.properties", "Properties", Some("Alt+Enter")),
+            ("file.open_with", "Open With", None),
         ] {
             let meta = registry
                 .enumerate()
@@ -2838,7 +2851,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("{id} must be in the catalog"));
             assert_eq!(meta.title, title);
             assert_eq!(meta.category, Category::File);
-            assert_eq!(meta.default_binding, None);
+            assert_eq!(meta.default_binding, binding);
             assert_eq!(meta.args_schema, no_args_schema);
 
             let ranked = registry.fuzzy_match(meta.title);

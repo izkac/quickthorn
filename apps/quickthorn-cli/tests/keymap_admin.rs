@@ -71,7 +71,7 @@ fn terminal_pane_details_binding_override_mask_reset_product_loop() {
     ]);
     assert_eq!(
         listed.trim(),
-        "ui.pane_details_open F12\targs={\"F12\":null}\ttargets={\"F12\":null}"
+        "ui.pane_details_open Alt+Enter F12\targs={\"Alt+Enter\":null,\"F12\":null}\ttargets={\"Alt+Enter\":null,\"F12\":null}"
     );
     assert_eq!(
         checked(&[
@@ -118,7 +118,7 @@ fn terminal_pane_details_binding_override_mask_reset_product_loop() {
     ]);
     assert_eq!(
         listed.trim(),
-        "ui.pane_details_open (unbound)\targs={}\ttargets={}"
+        "ui.pane_details_open Alt+Enter\targs={\"Alt+Enter\":null}\ttargets={\"Alt+Enter\":null}"
     );
     assert!(std::fs::read_to_string(keymap)
         .unwrap()

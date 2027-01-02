@@ -21,6 +21,13 @@ impl QuickSearchState {
     pub(super) fn status(&self) -> Option<QuickSearchStatus> {
         self.status.clone()
     }
+
+    /// Whether the last search key was pressed less than the pause that ends
+    /// a prefix ago.
+    pub(super) fn in_use(&self, now: Instant) -> bool {
+        self.last_input
+            .is_some_and(|last| now.saturating_duration_since(last) < PREFIX_TIMEOUT)
+    }
 }
 
 /// Whether `text` is one letter and `prefix` is only that letter, in any case.

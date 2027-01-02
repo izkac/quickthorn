@@ -481,7 +481,18 @@ impl Workspace {
         Ok(sources[0].path.clone())
     }
 
+    /// Freeze the chosen set with the other pane's folder as the proposal.
     pub fn prepare_transfer(&mut self, operation: TransferOperation) -> Result<TransferDraft> {
+        self.prepare_transfer_to(operation, false)
+    }
+
+    /// `same_folder` proposes the source itself instead (`Shift+F5`): one
+    /// item's own path, ready for a new name, or the pane's folder for several.
+    pub fn prepare_transfer_to(
+        &mut self,
+        operation: TransferOperation,
+        same_folder: bool,
+    ) -> Result<TransferDraft> {
         let routing_revision = self.mounts.routing_revision();
         let scope = self.capture_chosen_scope()?;
         let file = self.column(scope.pane).active().file()?;
@@ -564,7 +575,15 @@ impl Workspace {
         if sources.len() == 0 {
             return Err(CoreError::NothingChosen);
         }
-        let destination = self.other_pane_path()?;
+        let destination = if same_folder {
+            let mut views = sources.views();
+            match (views.next(), views.next()) {
+                (Some(only), None) => only.path().into_owned(),
+                _ => file.path().clone(),
+            }
+        } else {
+            self.other_pane_path()?
+        };
         if destination.display().len() > MAX_PATH_BYTES
             || destination
                 .segments()
@@ -573,7 +592,7 @@ impl Workspace {
         {
             return Err(CoreError::InvalidArguments {
                 id: "transfer.prepare".into(),
-                message: "The inactive folder cannot be represented as editable text".into(),
+                message: "The destination folder cannot be represented as editable text".into(),
             });
         }
         let total_bytes = sources.total_bytes();

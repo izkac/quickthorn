@@ -652,6 +652,28 @@ Quickthorn SHALL expose `nav.match_other_pane` to open the active pane's current
 - **WHEN** the active left pane is at `/work/src` and the inactive right pane is at `/tmp`, and `nav.match_other_pane` is dispatched
 - **THEN** the inactive right pane opens `/work/src` and focus stays on the left pane
 
+### Requirement: The entry under the cursor opens in the other pane or a new tab
+`nav.open_in_other_pane` SHALL open the folder or archive under the source pane's cursor in the named pane. On an ordinary file it SHALL open the source pane's own folder there. `nav.open_in_new_tab` SHALL open the folder or archive under the active pane's cursor in a new active tab of that pane, and SHALL do nothing on an ordinary file. Both SHALL do nothing on the parent entry. A refused open SHALL leave no new tab. Within one second of filename-search input, `nav.open_in_new_tab` SHALL move to the previous match instead.
+
+#### Scenario: A file shows the current folder
+- **WHEN** the left cursor is on a file in `/work` and `nav.open_in_other_pane` runs for the right pane
+- **THEN** the right pane shows `/work` and focus stays on the left pane
+
+#### Scenario: A folder opens in a new tab
+- **WHEN** the cursor is on folder `/work/src` and `nav.open_in_new_tab` runs
+- **THEN** a new active tab shows `/work/src` and the first tab still shows `/work`
+
+#### Scenario: A broken archive
+- **WHEN** the cursor is on an unreadable archive and `nav.open_in_new_tab` runs
+- **THEN** the command refuses and the pane keeps its tabs
+
+### Requirement: Refresh keeps the place in the list
+`nav.refresh` SHALL return the cursor and the marks to the same names once the new listing has settled, without a limit on the number of marks. Names that are gone SHALL lose their mark.
+
+#### Scenario: A marked file was deleted elsewhere
+- **WHEN** three files are marked, one is deleted by another program and the pane is refreshed
+- **THEN** the other two are still marked and the cursor is on the row it was on
+
 ### Requirement: Saved connections are a folder-query source
 Folder search with non-empty text in the All source SHALL also match saved SFTP and SMB connections by nickname, host and share, using the cached saved-connection list only. Matching SHALL NOT start connection attempts, list directories or probe metadata. Each matching connection SHALL appear once as a row whose typed target is the connection's saved root, whose name is the connection's nickname, and which carries an additive connection observation with its kind and cached connected state. A connection row SHALL rank by the shared match classes and, within a class, after favorite, project, recent and open-tab rows, and SHALL deduplicate with any favorite or recent row that has the same typed target. Connection rows SHALL NOT appear for empty text, in the Favorites, Recent, Open tabs, Suggested or Project filters, in destination mode, or in the quick menu. Activating a connection row SHALL use the shared folder activation for that target, which may connect. Desktop and TUI pickers SHALL label connection rows as connections; quickthorn-cli SHALL include the observation in its JSON output.
 

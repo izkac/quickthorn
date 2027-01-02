@@ -248,7 +248,7 @@ export function QuickView(props: QuickViewProps) {
               onMouseDown={(event) => event.preventDefault()}
               data-testid="quick-view-expand" aria-pressed={expanded()}
               aria-label={expanded() ? "Restore split view" : "Expand Quick View"}
-              title={expanded() ? "Restore split view (Esc or Alt+Enter)" : "Expand Quick View (Left Alt+Enter or Ctrl+Shift+Q)"}
+              title={expanded() ? "Restore split view (Esc or Alt+Enter)" : "Expand Quick View (Ctrl+Shift+Q)"}
               aria-keyshortcuts="Control+Shift+Q Alt+Enter" onClick={(event) => { event.stopPropagation(); toggleExpanded(); }}>
               <Glyph name={expanded() ? "cornersIn" : "cornersOut"} class="reader-glyph" />
             </button>}

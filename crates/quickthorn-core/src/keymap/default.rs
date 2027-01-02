@@ -627,6 +627,13 @@ mod tests {
             ("Alt+Num -", "select.deselect_same_extension"),
             ("Num /", "select.restore_previous"),
             ("Shift+F4", "file.create"),
+            ("Ctrl+Up", "nav.open_in_new_tab"),
+            ("Shift+F5", "file.copy_same_folder"),
+            ("Alt+Enter", "file.properties"),
+            ("Ctrl+Num +", "select.all"),
+            ("Ctrl+Num -", "select.clear"),
+            ("Ctrl+F1", "view.compact"),
+            ("Ctrl+F2", "view.details"),
         ] {
             assert_eq!(
                 command_id(&resolve_one(&keymap, chord)),

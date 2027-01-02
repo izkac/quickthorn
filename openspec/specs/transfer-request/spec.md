@@ -46,6 +46,13 @@ makes the pre-filled value a proposal rather than a constraint.
 - **THEN** the submitted job targets the edited destination, not the inactive
   pane's
 
+### Requirement: Copy in the same folder starts from the source itself
+`file.copy_same_folder` SHALL open the copy request with the one chosen item's own path, or the pane's folder when several items are chosen. The desktop SHALL select the name without its extension. The unchanged path SHALL be refused as the source itself, and any other rule of the request SHALL apply as usual.
+
+#### Scenario: Copy a file under a new name beside it
+- **WHEN** the user presses Shift+F5 on `/src/a`, changes the destination to `/src/b` and confirms
+- **THEN** one copy job writes `/src/b` and `/src/a` stays
+
 ### Requirement: A single item is renamed by editing the destination path
 With exactly one item selected, a destination naming an existing directory, or ending in a path separator, SHALL be a destination directory.
 Any other path SHALL be interpreted as a new name for that item. When more than

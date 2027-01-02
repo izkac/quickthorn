@@ -1618,11 +1618,15 @@ impl App {
                     .shell
                     .with_workspace(|ws, _, _| trash_route::is_active_trash_route(ws)))
         {
-            return self.open_transfer(if id == "file.copy" {
+            let operation = if id == "file.copy" {
                 quickthorn_api::TransferOperation::Copy
             } else {
                 quickthorn_api::TransferOperation::Move
-            });
+            };
+            return self.open_transfer(operation);
+        }
+        if id == "file.copy_same_folder" {
+            return self.open_transfer_to(quickthorn_api::TransferOperation::Copy, true);
         }
         let empty_args = args.is_null() || args.as_object().is_some_and(serde_json::Map::is_empty);
         if empty_args {
@@ -13535,14 +13539,17 @@ impl App {
             ("palette.open", "Commands"),
         ] {
             let bindings = self.keymap_bindings_for(id);
-            let Some(binding) = (if id == "cmdline.focus" {
-                bindings
-                    .iter()
-                    .find(|binding| binding.as_str() == "Ctrl+O")
-                    .or_else(|| bindings.first())
-            } else {
-                bindings.first()
-            }) else {
+            // The chord to show when a command has several; otherwise the first.
+            let preferred = match id {
+                "cmdline.focus" => "Ctrl+O",
+                "ui.pane_details_open" => "F12",
+                _ => "",
+            };
+            let Some(binding) = bindings
+                .iter()
+                .find(|binding| binding.as_str() == preferred)
+                .or_else(|| bindings.first())
+            else {
                 continue;
             };
             let hint = format!("{binding} {label}");
@@ -14605,7 +14612,7 @@ impl App {
         }
         if let Some(status) = self.filename_search_status() {
             let suffix = if status.matched {
-                "Ctrl+Up/Down matches; Esc clears"
+                "Ctrl+Down next match; Esc clears"
             } else {
                 "No match; Backspace edits; Esc clears"
             };
@@ -14761,6 +14768,7 @@ fn changes_active_tab_or_pane(command_id: &str) -> bool {
             | "tab.next"
             | "tab.prev"
             | "tab.new"
+            | "nav.open_in_new_tab"
             | "tab.close"
             | "tab.activate"
     )
@@ -24793,6 +24801,13 @@ record_recent_folders = false
             app.handle_chord(Chord::from_str("F12").unwrap()),
             FeedOutcome::Unbound
         );
+        assert!(app.browse_shortcut_hints(200).contains("Alt+Enter Details"));
+        apply(
+            &mut app,
+            Command::UnbindKey {
+                chord: "Alt+Enter".into(),
+            },
+        );
         assert!(!app.browse_shortcut_hints(200).contains("Details"));
         let commands = app
             .query_commands(&Query::Commands { query: None })
@@ -24868,7 +24883,7 @@ record_recent_folders = false
             .find(|command| command.id == "ui.pane_details_open")
             .expect("named details entry");
         assert_eq!(details.title, "Inspect Pane Details");
-        assert_eq!(details.bindings, ["F12"]);
+        assert_eq!(details.bindings, ["Alt+Enter", "F12"]);
         assert_eq!(
             app.handle_chord(Chord::from_str("F12").unwrap()),
             FeedOutcome::Executed {
@@ -24879,7 +24894,7 @@ record_recent_folders = false
 
         let mut masked = crate::test_support::open_isolated_app_with_keymap(
             root.path(),
-            "[[unbind]]\nchord = \"F12\"\n",
+            "[[unbind]]\nchord = \"F12\"\n[[unbind]]\nchord = \"Alt+Enter\"\n",
         );
         assert_eq!(
             masked.handle_chord(Chord::from_str("F12").unwrap()),
@@ -32136,6 +32151,18 @@ record_recent_folders = false
                     assert!(std::time::Instant::now() < deadline);
                     std::thread::yield_now();
                 }
+            }
+            if change == "refresh" {
+                // The marks come back by name once the new list is read.
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                while !app.shell.with_workspace(|ws, _, _| {
+                    let file = ws.column(PaneSide::Left).active().file().expect("file");
+                    file.query_window(0, 0).complete
+                }) {
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::yield_now();
+                }
+                render_buffer(&mut app, 24, 6);
             }
             // Refresh owns its ordinary mark reconciliation; submission must
             // preserve the live state rather than restore the captured marks.
