@@ -1948,6 +1948,8 @@ export function FilePanel(props: FilePanelProps) {
   }
 
   let rightPointerMenuIndex: number | null = null;
+  /** Clicks on `..` after the second of a rapid series, not yet paired up. */
+  let extraParentClicks = 0;
 
   function publishRowContextMenu(event: MouseEvent, index: number) {
     if (scroller == null) return;
@@ -2740,6 +2742,14 @@ export function FilePanel(props: FilePanelProps) {
                             ctrl: event.ctrlKey,
                             shift: event.shiftKey,
                           });
+                          // The browser sends dblclick for click two of a rapid
+                          // series only, until the mouse moves or rests. Going up
+                          // several folders is clicks 3-4, 5-6, ... on `..`.
+                          extraParentClicks = isParentRow(entry().row) && event.detail > 2 ? extraParentClicks + 1 : 0;
+                          if (extraParentClicks === 2) {
+                            extraParentClicks = 0;
+                            event.currentTarget.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+                          }
                         }}
                         onDblClick={() => {
                           const rendered = window_();
