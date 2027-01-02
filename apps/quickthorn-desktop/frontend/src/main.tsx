@@ -6571,6 +6571,7 @@ function App(props: AppProps) {
         generation: target.generation,
         pane: target.pane,
         tab: target.tab,
+        ...(target.entry_token ? { entry_token: target.entry_token } : {}),
       }));
       handleExecutedCommand("file.activate");
     } catch (err) {
