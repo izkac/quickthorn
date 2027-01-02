@@ -240,6 +240,23 @@ impl App {
         Some(self.record_outcome(FeedOutcome::Executed { id: id.into() }))
     }
 
+    /// Total Commander typing: focus the command line with `character` typed.
+    pub(super) fn type_into_command_dock(&mut self, character: char) -> FeedOutcome {
+        let (_, tab) = match self.focus_command_dock() {
+            Ok(target) => target,
+            Err(error) => return self.dock_failed(&error),
+        };
+        self.command_dock
+            .drafts
+            .entry(tab)
+            .or_default()
+            .insert(&character.to_string());
+        self.dock_edited();
+        self.record_outcome(FeedOutcome::Executed {
+            id: "cmdline.focus".into(),
+        })
+    }
+
     fn dock_failed(&mut self, error: &ApiError) -> FeedOutcome {
         self.record_outcome(FeedOutcome::Failed {
             message: format_actionable_api_error(error),

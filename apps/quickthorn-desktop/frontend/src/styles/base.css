@@ -478,6 +478,11 @@ body {
   gap: var(--space-1);
 }
 
+.quick-view__git-modes [aria-pressed="true"] {
+  border-color: var(--border-strong);
+  background: var(--selection-bg-inactive);
+}
+
 .quick-view__git-diff {
   flex: 1;
   min-height: 0;
@@ -2654,6 +2659,24 @@ img.row__icon {
   text-overflow: ellipsis;
 }
 
+/* `ui.folder_brackets`: [Folder], as Total Commander shows folders. The second
+   declaration keeps the brackets out of what a screen reader says. */
+:root[data-folder-brackets] :is(.row--dir, .row--parent) .row__name::before {
+  content: "[";
+  content: "[" / "";
+}
+:root[data-folder-brackets] :is(.row--dir, .row--parent) .row__name::after {
+  content: "]";
+  content: "]" / "";
+}
+
+/* `ui.time_format = "12h"`: room for `06 Sep 2026 01:22 PM`. */
+:root[data-time-12h] { --col-modified: 9.75rem; }
+
+/* `ui.exact_sizes`: room for full byte counts. A width the user dragged is set
+   on the root itself and wins over this one. */
+:root[data-exact-sizes] { --col-size: 7.5rem; }
+
 .row__name-cell > .row__git-marker,
 .row__name-cell > .row__git-marker-slot {
   flex: 0 0 1.5rem;
@@ -2951,6 +2974,17 @@ img.row__icon {
   }
 
   .row__modified-short {
+    display: inline;
+  }
+}
+
+/* AM or PM makes the full form longer, so it gives way earlier. */
+@container (max-width: 9rem) {
+  :root[data-time-12h] .row__modified-full {
+    display: none;
+  }
+
+  :root[data-time-12h] .row__modified-short {
     display: inline;
   }
 }
@@ -9148,9 +9182,12 @@ button.find-overlay__inline:hover,
   pointer-events: none;
 }
 
+/* The padding keeps the list's focus ring inside what this box clips. */
 .settings-overlay__nav {
   flex: 1;
   min-height: 0;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
   overflow-y: auto;
 }
 
@@ -10155,21 +10192,19 @@ button.find-overlay__inline:hover,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   margin: 0 0 var(--space-2);
 }
 
-/* A wide control with a reset button drops under its label instead of
-   squeezing it. */
-.appearance-choice--wraps {
-  flex-wrap: wrap;
-}
-
-.appearance-choice--wraps .appearance-choice__copy {
+/* A control too wide to leave its text 14rem drops under it, on the right,
+   instead of squeezing it. */
+.appearance-choice__copy {
   flex: 1 1 14rem;
+  min-width: 0;
 }
 
-.appearance-choice--wraps .appearance-choice__controls {
+.appearance-choice__copy + * {
   margin-inline-start: auto;
 }
 
@@ -10261,21 +10296,13 @@ button.find-overlay__inline:hover,
   margin-top: var(--space-3);
 }
 
-.transfer-setting-row {
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.transfer-setting-row .appearance-choice__copy {
-  flex: 1 1 14rem;
-}
-
-.transfer-setting-row .name-prompt__input {
+.settings-row__control .name-prompt__input {
   inline-size: 8rem;
 }
 
-.appearance-choice__copy {
-  min-width: 0;
+/* As tall as the segmented choices beside it. */
+.appearance-choice__controls select {
+  min-height: 31px;
 }
 
 .appearance-choice__label {
@@ -10292,13 +10319,17 @@ button.find-overlay__inline:hover,
   font-size: var(--text-xs);
 }
 
-/* Equal thirds in one bordered pill; the 1px gap over the border colour is
-   the divider between segments, so it holds whichever visual `order` the
-   pictured sequence assigns. */
+/* Equal parts in one bordered pill, each as wide as the longest label needs;
+   the 1px gap over the border colour is the divider between segments, so it
+   holds whichever visual `order` the pictured sequence assigns. */
 .appearance-segmented {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   flex: none;
-  width: 257px;
+  width: max-content;
+  min-width: 257px;
+  max-width: 100%;
   min-height: 31px;
   gap: 1px;
   border: 1px solid var(--border-subtle);
@@ -10312,26 +10343,7 @@ button.find-overlay__inline:hover,
   outline-offset: 2px;
 }
 
-/* The one 4-option segmented control (General's Sort by) needs more room
-   than the default 257px pill sized for 2-3 options before its labels
-   crowd each other. */
-.appearance-segmented--wide {
-  width: 340px;
-}
-
-/* A label beside it does not fit a small or enlarged window (F88). */
-@media (max-width: 48rem) {
-  .appearance-choice:has(> .appearance-segmented--wide) {
-    flex-wrap: wrap;
-  }
-
-  .appearance-segmented--wide {
-    max-width: 100%;
-  }
-}
-
 .appearance-segmented--colors {
-  width: auto;
   min-width: 340px;
 }
 
@@ -10450,6 +10462,11 @@ button.find-overlay__inline:hover,
   border-radius: var(--radius-md);
   background: var(--surface-base);
   overflow: hidden;
+}
+
+/* Beside the File colours rules there is half the room. */
+.fc-preview .appearance-sample__frame {
+  --panel-columns: minmax(0, 1fr) 4rem 8.5rem;
 }
 
 .appearance-sample__head {
@@ -10595,10 +10612,12 @@ button.find-overlay__inline:hover,
 }
 
 .settings-editor__rules {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin-top: var(--space-4);
+}
+
+/* Margins, because `gap` does not reach the content of a `<details>`. */
+.settings-editor__rules > :not(summary) {
+  margin-top: var(--space-2);
 }
 
 .settings-editor__rules-summary {
@@ -10606,10 +10625,6 @@ button.find-overlay__inline:hover,
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-}
-
-.settings-editor__rules[open] > .settings-editor__rules-summary {
-  margin-bottom: var(--space-1);
 }
 
 .settings-editor__rule-list {
@@ -10769,14 +10784,6 @@ button.find-overlay__inline:hover,
   justify-content: space-between;
   gap: var(--space-4);
   padding: var(--space-3);
-}
-
-.vcs-card__controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-  flex-shrink: 0;
 }
 
 .vcs-card--on .vcs-card__head {
@@ -13569,6 +13576,9 @@ td.catalogue__name-cell {
 .settings-row--nested { padding-left: var(--space-6); }
 .settings-row--nested-2 { padding-left: calc(var(--space-6) * 2); }
 .suggestion-exclusions { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+/* Stacked, so the text takes its own height. */
+.suggestion-exclusions > .appearance-choice__copy { flex: none; }
+.suggestion-exclusions > * { margin-inline-start: 0; }
 .suggestion-exclusions__list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .suggestion-exclusions__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .suggestion-exclusions__item code, .suggestion-exclusions code { font: var(--text-sm) var(--font-mono); overflow-wrap: anywhere; }
@@ -13584,9 +13594,10 @@ td.catalogue__name-cell {
 /* Same confirmation as Clear suggestions; History rows are not nested. */
 .history-settings__confirm { margin-left: 0; }
 
-/* Settings row right-hand control group and quiet per-setting Reset button.
-   Overrides `.find-overlay__select`'s full width so a select beside Reset
-   never crushes the button into multi-line wrapped text. */
+/* Settings row right-hand control group: the quiet per-setting Reset button
+   first, then the control, so controls line up on the right edge. Overrides
+   `.find-overlay__select`'s full width so a select beside Reset never crushes
+   the button into multi-line wrapped text. */
 .settings-row__control {
   display: flex;
   flex: none;
@@ -13596,7 +13607,7 @@ td.catalogue__name-cell {
 
 .settings-row__control .find-overlay__select {
   width: auto;
-  max-width: 15rem;
+  max-width: 20rem;
 }
 
 .shell-overlay__btn.settings-reset-btn {
@@ -15096,7 +15107,7 @@ td.catalogue__name-cell {
   padding: var(--space-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
+  background: var(--surface-base);
 }
 
 .settings-user-commands__meta {

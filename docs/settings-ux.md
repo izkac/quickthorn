@@ -55,6 +55,15 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
     through `quickthorn-cli` with `--json` output, a dry run that shows the change before
     writing, and plain-language descriptions an agent can read back to the user.
 
+## Layout in the desktop app
+
+One setting is an `appearance-choice settings-row`: the text in
+`appearance-choice__copy`, then one `settings-row__control` with *Reset to default*
+(`shell-overlay__btn settings-reset-btn`) first and the control last, so controls line up
+on the right edge. On or off is a `settings-switch`. Each section starts with its title
+and one sentence; a divider separates its groups. `npm run check:settings-layout`
+measures every section in a browser; set `SETTINGS_SHOTS=<folder>` to also save pictures.
+
 ## Vocabulary
 
 | In files and CLI | In the UI |
@@ -71,9 +80,16 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
 | `archive.remember_passwords` | Remember archive passwords |
 | `while_open` / `until_exit` | While the archive is open / Until Quickthorn closes |
 | `ui.context_menu` | Right-click menu |
-| `quickthorn` / `system` | Quickthorn menu / Windows Explorer menu |
+| `quickthorn` / `system` | Quickthorn / Windows Explorer |
 | `ui.mouse_back_button` | Mouse back button |
 | `previous` / `parent` | Previous folder / Parent folder |
+| `ui.right_click_selects` | Mark files with the right mouse button |
+| `ui.keep_marks` | Keep files marked on Esc and empty clicks |
+| `ui.confirm_drop` | Ask before drag and drop copies or moves files |
+| `ui.rename_selects_extension` | Select the extension too when renaming |
+| `ui.exact_sizes` | Show file sizes in bytes |
+| `ui.folder_brackets` | Show folder names in brackets |
+| `keymap.quick_search = command_line` | Type into the command line |
 | `clipboard.clear_after` | Clear copies after (`Off` / `30 sec` / `1 min` / `5 min`) |
 | `clipboard.skip_history` | Keep copies out of clipboard history |
 | `updates.check` | Tell me about new versions |
@@ -81,6 +97,8 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
 | `ui.background` | Style (`Standard` / `Modern`), shown above the theme tiles |
 | `ui.accent` | Accent color (`Brass` in Standard or `Theme color` in Modern / `Teal` / `Green` / `Violet` / `Pink` / `Graphite` / `Custom color`) |
 | `ui.system_dark_theme` | When your device is dark (desktop) / System dark theme (terminal) offers `Dark` / `Night Quickthorn` or `Carbon` / `Harbor` |
+| `ui.date_format` | Date format (`Standard` / `European` / `British` / `US` / `ISO` / `Custom` with Order, Separator and Year) |
+| `ui.time_format` | Time format (`24-hour` / `12-hour`) |
 | `ui.row_hover_color` | Row hover color (`Subtle` / `Teal` / `Green` / `Purple` / `Rose`) |
 | `vcs.quick_actions` | Quick VCS actions |
 | `ui.pinned_commands` | User commands (`Pin to toolbar` in Tools; max 32 command or `user:<id>` entries) |
@@ -108,6 +126,8 @@ hands-on pass. A hands-on audit is a separate follow-up.
 | Folder tree (2026-12-05) | Plain labels and help, live layout preview, keyboard choices, desktop **Reset to default** (Off), Settings search and **Cycle Folder Tree Layout** in Commands. CLI supports JSON reads and dry runs. | The terminal uses Commands to cycle the layout. Its Settings screen has no direct layout chooser. |
 | Copy and move (2026-12-05) | **Verify copies** and **Speed limit for all transfers** in General, each with a one-line explanation. Search finds them by label, id and the synonyms check, bandwidth and throttle. Each has **Reset to default**. The range error states the limits and `off`. The palette offers **Toggle Verify Copies**. CLI `settings set transfer.*` supports `--json` and `--dry-run` | Match case for transfer filters is CLI-only (`--match-case`); the dialogs have no control for it |
 | Archives (2026-12-11) | Desktop exposes **Remember archive passwords** with memory-only help, **Reset to default**, and search by label, id, password, archive, zip and 7z. CLI supports JSON reads, validation and dry runs. | Terminal interaction tests cover changing retention. The native Windows desktop check exercised the password dialog. The Archives settings screen has component coverage. |
+| Total Commander (2027-01-02) | One switch per difference, where on is Total Commander's default. **Turn all on** and **Reset to default** save in one write. Search finds each by label, id and “total commander”. CLI supports JSON reads, validation and dry runs. | Three switches (shortcuts, typing, new file in editor) write settings that also have a control in Keymap or Tools. The terminal offers the shortcuts and typing choices in its own Settings; the rest concern the mouse or the desktop list. |
+| Date and time formats (2027-01-02) | Every choice shows an example and the sample listing follows it. **Reset to default** on each. Search finds them by label, id, clock, month or ISO. CLI supports JSON reads, validation and dry runs. | The terminal steps through the named formats; a custom order or separator is set in the desktop app or `quickthorn-cli`. |
 | General | Validation messages name the problem (rule 6) | Mixed topics in one section; review grouping in the hands-on audit |
 | CLI | `quickthorn-cli settings set` validates every field (rule 11); `settings show/set --json` and `set --dry-run` (rule 12) | — |
 

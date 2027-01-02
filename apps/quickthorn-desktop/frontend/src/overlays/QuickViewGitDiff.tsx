@@ -94,10 +94,10 @@ export function QuickViewGitDiff(props: {
     <Show when={(answer()?.available.length ?? 0) > 0 || error()}>
       <div class="quick-view__git" data-testid="quick-view-git">
         <div class="quick-view__git-modes" role="group" aria-label="Git diff">
-          <button type="button" class="viewer-overlay__btn" aria-pressed={answer()?.window == null}
+          <button type="button" class="shell-overlay__btn" aria-pressed={answer()?.window == null}
             data-testid="quick-view-git-file" onClick={() => void choose(null)}>File</button>
           <For each={answer()?.available ?? []}>{(kind) =>
-            <button type="button" class="viewer-overlay__btn" aria-pressed={answer()?.kind === kind}
+            <button type="button" class="shell-overlay__btn" aria-pressed={answer()?.kind === kind}
               data-testid={`quick-view-git-${kind}`} onClick={() => void choose(kind)}>{kindLabel[kind]}</button>
           }</For>
         </div>

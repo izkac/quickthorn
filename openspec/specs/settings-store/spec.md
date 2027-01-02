@@ -513,6 +513,17 @@ The desktop and terminal Settings UI SHALL present it in **Settings → Version 
 - **WHEN** the setting is omitted from `settings.toml`
 - **THEN** it is `previous`, and an update via `UpdateSettings` persists across reload
 
+### Requirement: Total Commander compatibility preferences
+`settings.toml` SHALL support the optional booleans `ui.right_click_selects`, `ui.keep_marks`, `ui.confirm_drop`, `ui.rename_selects_extension`, `ui.exact_sizes` and `ui.folder_brackets`, each `false` by default, and the value `command_line` for `keymap.quick_search`. With `command_line`, unbound printable keys typed in a desktop or terminal file list SHALL go to that pane's command line. All SHALL be reachable from `quickthorn-cli settings set … --json --dry-run`, desktop Settings and Settings search.
+
+#### Scenario: The switches default off and persist
+- **WHEN** a switch is omitted from `settings.toml`
+- **THEN** it is off, and an update via `UpdateSettings` persists across reload without changing the others
+
+#### Scenario: Typing starts the command line
+- **WHEN** `keymap.quick_search` is `command_line` and the user types `echo` in a file list
+- **THEN** the command line has focus and holds `echo`, and the cursor row did not move
+
 ### Requirement: Clipboard privacy preferences
 `settings.toml` SHALL support optional `clipboard.clear_after` (`off` | `30s` | `1m` | `5m`, default `off`) and `clipboard.skip_history` (boolean, default `false`). An invalid `clear_after` SHALL be refused with a fix hint. Both SHALL be reachable from desktop Settings, Settings search and `quickthorn-cli settings set … --json --dry-run`.
 
@@ -545,6 +556,23 @@ The settings store SHALL default `ui.toolbar_icon_set` to `outline`. With no set
 #### Scenario: Upgrading an existing profile
 - **WHEN** an existing settings file has no `ui.file_icon_set`, or has `outline`
 - **THEN** files keep `outline` on every platform
+
+### Requirement: Date and time format preferences
+The settings store SHALL support two optional fields in `[ui]`. `date_format` SHALL be `standard` (default) or a pattern of `DD`, `MM` and `YYYY` or `YY`, ordered day-month-year, month-day-year or year-month-day and joined by one separator out of `.`, `/` and `-`; letters SHALL be accepted in any case and stored in capitals. `time_format` SHALL be `24h` (default) or `12h`. An invalid value SHALL be refused with the key and a fix hint, and nothing of that update SHALL be written. `quickthorn-cli settings` SHALL read, preview with `--dry-run` and write each field, with `--json` output.
+
+Every date and time the desktop app and the terminal show SHALL follow these fields through one formatter per frontend. `standard` SHALL be `06 Sep 2026` in the desktop app and `2026-09-06` in the terminal. Day headings that use weekday or month names, operating-system date pickers, date patterns for file names and `quickthorn-cli` output SHALL keep their own formats.
+
+#### Scenario: Defaults for an existing profile
+- **WHEN** a settings file without these fields is loaded
+- **THEN** they are `standard` and `24h`
+
+#### Scenario: A pattern is normalized
+- **WHEN** `ui.date_format` is set to `dd.mm.yyyy`
+- **THEN** `DD.MM.YYYY` is stored and 6 September 2026 shows as `06.09.2026`
+
+#### Scenario: An impossible pattern
+- **WHEN** `ui.date_format` is set to `DD.MM/YYYY` or `YYYY.DD.MM`
+- **THEN** the update is refused naming `ui.date_format` and valid examples, and the stored value is unchanged
 
 ### Requirement: Background, accent and device-dark preferences
 The settings store SHALL support three optional fields in `[ui]`: `background` (`standard` | `modern`, default `standard`), `accent` (`brass` | `teal` | `green` | `violet` | `pink` | `graphite`, or a six-digit RGB color prefixed with #, default `brass`) and `system_dark_theme` (`dark` | `night-quickthorn`, default `dark`). Custom colors SHALL be stored in lowercase. An invalid value SHALL be refused with the key and a fix hint, and no field of that update SHALL be written. The file version SHALL remain `1`. `quickthorn-cli settings` SHALL read, preview with `--dry-run` and write each field, with `--json` output.

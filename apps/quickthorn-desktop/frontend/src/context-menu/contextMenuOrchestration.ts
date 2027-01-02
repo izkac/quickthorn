@@ -11,6 +11,8 @@ export interface ContextMenuIntent {
   excludeRect?: [number, number, number, number];
   /** Request extended Windows Explorer verbs (when Shift is held on click). */
   extendedVerbs?: boolean;
+  /** Opened by holding the right button, which is still down. */
+  rightButtonHeld?: boolean;
   origin: HTMLElement;
   invocation?: "pointer" | "keyboard";
   /** True when the clicked/focused row is a regular file (gates single-file VCS Diff…). */

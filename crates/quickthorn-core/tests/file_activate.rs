@@ -490,6 +490,172 @@ fn activate_on_synthetic_parent_navigates_up() {
     assert!(launcher.launched().is_empty());
 }
 
+/// Double-clicking `..` in a folder whose listing changed after it was drawn
+/// still goes up: the desktop sometimes ignored the double-click because the
+/// rendered generation was one behind.
+#[test]
+fn parent_row_activation_survives_a_listing_change_since_render() {
+    let vfs = FakeVfs::builder()
+        .dir("/a")
+        .dir("/a/b")
+        .file("/a/b/one.txt", 1)
+        .file("/a/b/two.txt", 2)
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/a/b", "/right");
+    let registry = build_registry().expect("registry");
+    let rendered = window(&ws);
+    exec(
+        &mut ws,
+        &registry,
+        "view.sort",
+        json!({ "key": "Size", "direction": "Desc" }),
+    );
+    assert_ne!(
+        window(&ws).generation,
+        rendered.generation,
+        "sort must move the generation"
+    );
+    exec(
+        &mut ws,
+        &registry,
+        "file.activate",
+        json!({
+            "index": 0,
+            "generation": rendered.generation,
+            "source_id": rendered.source_id,
+            "pane": "left",
+        }),
+    );
+    let file = ws.column(PaneSide::Left).active().file().expect("file");
+    wait_listing(file.session());
+    assert_eq!(file.path(), &vp("/a"));
+}
+
+/// Double-clicking a folder whose row moved after it was drawn enters that
+/// folder: with its entry token, core follows the object, not the stale index.
+#[test]
+fn row_activation_follows_the_clicked_folder_after_the_listing_changed() {
+    let vfs = FakeVfs::builder()
+        .dir("/left")
+        .dir("/left/alpha")
+        .dir("/left/beta")
+        .file("/left/beta/inside.txt", 1)
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/left", "/right");
+    let registry = build_registry().expect("registry");
+    let rendered = window(&ws);
+    let index = index_of(&ws, "beta");
+    let token = rendered.rows[index as usize]
+        .entry_token
+        .clone()
+        .expect("listing rows carry entry tokens");
+    exec(
+        &mut ws,
+        &registry,
+        "view.sort",
+        json!({ "key": "Name", "direction": "Desc" }),
+    );
+    assert_ne!(
+        index_of(&ws, "beta"),
+        index,
+        "the sort must move the clicked row"
+    );
+    let stale = json!({
+        "index": index,
+        "generation": rendered.generation,
+        "source_id": rendered.source_id,
+        "pane": "left",
+    });
+    let err = exec_err(&mut ws, &registry, "file.activate", stale.clone());
+    assert!(
+        matches!(err.kind, ApiErrorKind::CursorGenerationMismatch { .. }),
+        "without a token a stale index stays refused, got {err:?}"
+    );
+    let mut followed = stale;
+    followed["entry_token"] = json!(token);
+    exec(&mut ws, &registry, "file.activate", followed);
+    let file = ws.column(PaneSide::Left).active().file().expect("file");
+    wait_listing(file.session());
+    assert_eq!(file.path(), &vp("/left/beta"));
+}
+
+/// A token that no longer names any row is refused, never activating
+/// whatever now sits at the clicked index.
+#[test]
+fn row_activation_refuses_a_token_no_row_carries() {
+    let vfs = FakeVfs::builder()
+        .dir("/left")
+        .dir("/left/alpha")
+        .dir("/left/beta")
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/left", "/right");
+    let registry = build_registry().expect("registry");
+    let rendered = window(&ws);
+    exec(
+        &mut ws,
+        &registry,
+        "view.sort",
+        json!({ "key": "Name", "direction": "Desc" }),
+    );
+    let alpha = index_of(&ws, "alpha");
+    let err = exec_err(
+        &mut ws,
+        &registry,
+        "file.activate",
+        json!({
+            "index": alpha,
+            "generation": rendered.generation,
+            "source_id": rendered.source_id,
+            "pane": "left",
+            "entry_token": "no-such-object",
+        }),
+    );
+    assert!(
+        matches!(err.kind, ApiErrorKind::CursorGenerationMismatch { .. }),
+        "got {err:?}"
+    );
+    let file = ws.column(PaneSide::Left).active().file().expect("file");
+    assert_eq!(file.path(), &vp("/left"));
+}
+
+/// Double-clicking the `..` row again and again climbs one folder each time.
+#[test]
+fn repeated_mouse_activation_of_parent_row_keeps_climbing() {
+    let vfs = FakeVfs::builder()
+        .dir("/a")
+        .dir("/a/b")
+        .dir("/a/b/c")
+        .dir("/a/b/c/d")
+        .dir("/a/b/c/d/e")
+        .dir("/a/b/c/d/e/f")
+        .file("/a/b/c/d/e/f/leaf.txt", 1)
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/a/b/c/d/e/f", "/right");
+    let registry = build_registry().expect("registry");
+    for expected in ["/a/b/c/d/e", "/a/b/c/d", "/a/b/c", "/a/b", "/a"] {
+        let rendered = window(&ws);
+        exec(&mut ws, &registry, "cursor.to", json!({ "index": 0 }));
+        exec(
+            &mut ws,
+            &registry,
+            "file.activate",
+            json!({
+                "index": 0,
+                "generation": rendered.generation,
+                "source_id": rendered.source_id,
+                "pane": "left",
+            }),
+        );
+        let file = ws.column(PaneSide::Left).active().file().expect("file");
+        wait_listing(file.session());
+        assert_eq!(file.path(), &vp(expected));
+    }
+}
+
 /// Find-result file hit: reveal parent and land cursor (`jump_find` contract).
 #[test]
 fn activate_on_find_file_hit_reveals_parent_and_lands_cursor() {

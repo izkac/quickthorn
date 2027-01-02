@@ -3,6 +3,8 @@ import type { PaneSide } from "../generated/api";
 export interface PointerModifiers {
   ctrl: boolean;
   shift: boolean;
+  /** With `shift`: unmark the range and keep every other mark. */
+  deselect?: boolean;
 }
 
 export interface PointerIntent extends PointerModifiers {
@@ -29,7 +31,7 @@ export function pointerCommandPlan(
   if (intent.shift) {
     steps.push({
       id: "select.range_to",
-      args: { index: intent.index, additive: intent.ctrl },
+      args: { index: intent.index, additive: intent.ctrl, ...(intent.deselect ? { deselect: true } : {}) },
       refresh: "window",
     });
   } else if (intent.ctrl) {
@@ -51,16 +53,17 @@ export function pointerCommandPlan(
 
 /**
  * A plain click on pane background: activate that pane, then clear its marks
- * through core. No cursor command — core keeps the existing cursor.
+ * through core (unless `ui.keep_marks` is on). No cursor command — core keeps the existing cursor.
  */
 export function pointerBackgroundPlan(
   intent: Pick<PointerIntent, "activePane" | "targetPane">,
+  keepMarks = false,
 ): PointerCommandStep[] {
   const steps: PointerCommandStep[] = [];
   if (intent.targetPane !== intent.activePane) {
     steps.push({ id: "panel.switch", refresh: "workspace" });
   }
-  steps.push({ id: "select.clear", refresh: "window" });
+  if (!keepMarks) steps.push({ id: "select.clear", refresh: "window" });
   return steps;
 }
 

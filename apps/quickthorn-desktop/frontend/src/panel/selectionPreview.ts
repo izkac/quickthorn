@@ -13,7 +13,7 @@ export type SelectionIntent =
   | { kind: "step"; delta: number; compactArrow?: boolean }
   | { kind: "edge"; edge: "first" | "last" }
   | { kind: "toggle"; index?: number; advance?: boolean }
-  | { kind: "range"; index?: number; delta?: number; edge?: "first" | "last"; additive: boolean; keyboard: boolean };
+  | { kind: "range"; index?: number; delta?: number; edge?: "first" | "last"; additive: boolean; keyboard: boolean; deselect?: boolean };
 
 interface Pending {
   token: number; accepted: boolean; cursor: number | null;
@@ -109,7 +109,10 @@ export class SelectionPreview {
       if (!gesture || target == null) return null;
       const start = Math.min(gesture.anchor, target), end = Math.max(gesture.anchor, target);
       for (const row of frame.rows) if (!row.parent) {
-        marks.set(row.key, gesture.baseline.get(row.key) === true || (row.index >= start && row.index <= end));
+        const inside = row.index >= start && row.index <= end;
+        marks.set(row.key, intent.deselect
+          ? gesture.baseline.get(row.key) === true && !inside
+          : gesture.baseline.get(row.key) === true || inside);
       }
       if (!intent.keyboard) this.#gesture = null;
     }
@@ -175,7 +178,7 @@ export function selectionIntent(id: string, args: unknown, rows?: number): Selec
     case "select.toggle": return {kind:"toggle",advance:true};
     case "select.toggle_size": return {kind:"toggle"};
     case "select.toggle_at": return index === undefined ? null : {kind:"toggle",index};
-    case "select.range_to": return index === undefined ? null : {kind:"range",index,additive,keyboard:false};
+    case "select.range_to": return index === undefined ? null : {kind:"range",index,additive:additive || record.deselect === true,keyboard:false,...(record.deselect === true ? {deselect:true} : {})};
     case "select.range_up": return {kind:"range",delta:-1,additive,keyboard:true};
     case "select.range_down": return {kind:"range",delta:1,additive,keyboard:true};
     case "select.range_page_up": return {kind:"range",delta:-page,additive,keyboard:true};

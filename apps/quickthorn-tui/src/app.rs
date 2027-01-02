@@ -291,13 +291,7 @@ fn collision_fact_lines(conflict: &quickthorn_api::JobConflict) -> Vec<String> {
                 if date == "-" {
                     return "Unavailable".into();
                 }
-                let day = seconds.rem_euclid(86_400);
-                format!(
-                    "{date} {:02}:{:02}:{:02} UTC",
-                    day / 3600,
-                    day % 3600 / 60,
-                    day % 60
-                )
+                format!("{date} {} UTC", presentation::time_of_day(seconds, true))
             })
             .unwrap_or_else(|| "Unavailable".into());
         lines.push(format!("{label} {kind} size: {size}"));
@@ -1060,6 +1054,7 @@ impl App {
         };
         if let Ok(settings) = app.query_settings() {
             app.filename_search_mode.set(settings.keymap.quick_search);
+            presentation::set_date_time_formats(&settings.ui);
         }
         crate::edit_sessions::refresh(&mut app, true);
         app
@@ -3251,6 +3246,7 @@ impl App {
         answer: Option<&quickthorn_api::QueryResult>,
     ) {
         self.filename_search_mode.set(snapshot.keymap.quick_search);
+        presentation::set_date_time_formats(&snapshot.ui);
         let vcs_quick = self.vcs_quick_actions_enabled();
         self.vcs_quick_actions_setting = vcs_quick;
         if let Some(screen) = self.settings.as_mut() {
@@ -4095,6 +4091,16 @@ impl App {
                 if !character.is_control() {
                     return self.open_quick_filter_with_seed(character);
                 }
+            }
+        }
+        if matches!(outcome, FeedOutcome::Unbound)
+            && !tree_focused
+            && event.kind != crossterm::event::KeyEventKind::Release
+            && (event.modifiers - KeyModifiers::SHIFT).is_empty()
+            && self.filename_search_mode.get() == quickthorn_api::QuickSearchMode::CommandLine
+        {
+            if let KeyCode::Char(character) = event.code {
+                return self.type_into_command_dock(character);
             }
         }
         if matches!(outcome, FeedOutcome::Unbound) && search.is_some() {
@@ -14321,6 +14327,7 @@ impl App {
             match handle_query(Some(ws), reg, km, Query::Settings)? {
                 QueryResult::Settings(settings) => {
                     self.filename_search_mode.set(settings.keymap.quick_search);
+                    presentation::set_date_time_formats(&settings.ui);
                     self.dock_visible.set(settings.ui.command_dock);
                     Ok(ThemeLook::resolved(
                         settings.ui.theme,
@@ -15872,7 +15879,7 @@ fn format_row_with_details(
     }
     if columns.extended {
         spans.push(Span::styled(
-            format!(" {}", presentation::modified(row.mtime)),
+            format!(" {:<10}", presentation::modified(row.mtime)),
             metadata_style,
         ));
     }
@@ -16012,12 +16019,7 @@ fn format_usage_size(
 
 fn format_usage_time(unix_ms: i64, utc_offset_secs: i32) -> String {
     let unix_secs = unix_ms.div_euclid(1_000);
-    let local_secs = unix_secs
-        .saturating_add(i64::from(utc_offset_secs))
-        .rem_euclid(86_400);
-    let hh = local_secs / 3_600;
-    let mm = (local_secs % 3_600) / 60;
-    format!("{hh:02}:{mm:02}")
+    presentation::time_of_day(unix_secs.saturating_add(i64::from(utc_offset_secs)), false)
 }
 
 /// Why a retry was refused, in the desktop's words.

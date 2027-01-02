@@ -122,6 +122,7 @@ export interface ShellMenuOpenRequest {
   excludeRect?: [number, number, number, number];
   extendedVerbs: boolean;
   keyboard: boolean;
+  rightButtonHeld?: boolean;
   /** Optional Quickthorn items merged above the Explorer items (Explorer-default mode). */
   quickthornItems?: QuickthornMenuEntry[] | ((paths: readonly string[]) => QuickthornMenuEntry[]);
 }
@@ -284,6 +285,7 @@ export function createShellMenuRouter(deps: ShellMenuRouterDeps) {
         extended_verbs: open.extendedVerbs,
         dark_mode: deps.isDarkTheme(),
         keyboard: open.keyboard,
+        ...(open.rightButtonHeld ? { right_button_held: true } : {}),
         ...(quickthornItems.length === 0 ? {} : { quickthorn_items: quickthornItems }),
       }, stopLoading);
       if (gen !== generation) return { kind: "superseded" };

@@ -10,6 +10,7 @@ import type { AccentRoles } from "../generated/api";
 import { PHOSPHOR_VIEWBOX, phosphorPaths } from "../icons/phosphor";
 import { lookup } from "../panel/fileTypeIconCatalog";
 import { SAMPLE_ENTRIES, SAMPLE_LABEL, type SampleEntry } from "./sampleListing";
+import { formatDateTime } from "../dateTimeFormat";
 
 /** `accent` draws the sample with a color that is not saved; panes keep theirs. */
 export function SampleListing(props: { accent?: AccentRoles | null }) {
@@ -88,7 +89,7 @@ function SampleRow(props: { entry: SampleEntry; index: number }) {
         <span class="row__name">{props.entry.name}</span>
       </span>
       <span class="row__size">{props.entry.size}</span>
-      <span class="row__modified">{props.entry.modified}</span>
+      <span class="row__modified">{formatDateTime(props.entry.modified)}</span>
     </div>
   );
 }

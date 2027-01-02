@@ -50,12 +50,14 @@ export function ClipboardSettingsGroup(props: {
     <div class="appearance-group__head">
       <p class="appearance-group__label">Clipboard</p>
     </div>
-    <div class="appearance-choice settings-row transfer-setting-row">
+    <div class="appearance-choice settings-row">
       <div class="appearance-choice__copy">
         <p class="appearance-choice__label" id="clipboard-clear-after-label">{CLIPBOARD_CLEAR_AFTER_LABEL}</p>
         <p class="appearance-choice__help" id="clipboard-clear-after-help">{CLIPBOARD_CLEAR_AFTER_HELP}</p>
       </div>
       <div class="settings-row__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${CLIPBOARD_CLEAR_AFTER_LABEL} to default`}
+          disabled={highlight() === 0} onClick={() => void clearAfter.select(0)}>Reset to default</button>
         <div class="appearance-segmented" role="radiogroup" tabIndex={0}
           aria-labelledby="clipboard-clear-after-label" aria-describedby="clipboard-clear-after-help"
           data-testid="clipboard-clear-after-list" data-setting-id="clipboard.clear_after"
@@ -73,22 +75,20 @@ export function ClipboardSettingsGroup(props: {
             )}
           </For>
         </div>
-        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${CLIPBOARD_CLEAR_AFTER_LABEL} to default`}
-          disabled={highlight() === 0} onClick={() => void clearAfter.select(0)}>Reset to default</button>
       </div>
     </div>
-    <div class="appearance-choice settings-row transfer-setting-row">
+    <div class="appearance-choice settings-row">
       <div class="appearance-choice__copy">
         <label class="appearance-choice__label" for="clipboard-skip-history">{CLIPBOARD_SKIP_HISTORY_LABEL}</label>
         <p class="appearance-choice__help" id="clipboard-skip-history-help">{CLIPBOARD_SKIP_HISTORY_HELP}</p>
       </div>
       <div class="settings-row__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${CLIPBOARD_SKIP_HISTORY_LABEL} to default`}
+          disabled={!skipHistory()} onClick={() => void skip.set(false)}>Reset to default</button>
         <input id="clipboard-skip-history" class="settings-switch" type="checkbox" checked={skipHistory()}
           data-testid="clipboard-skip-history" data-setting-id="clipboard.skip_history"
           aria-describedby="clipboard-skip-history-help"
           onChange={(event) => void skip.set(event.currentTarget.checked)} />
-        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${CLIPBOARD_SKIP_HISTORY_LABEL} to default`}
-          disabled={!skipHistory()} onClick={() => void skip.set(false)}>Reset to default</button>
       </div>
     </div>
     <Show when={error()}>{(text) => <p class="shell-overlay__error" role="alert">{text()}</p>}</Show>

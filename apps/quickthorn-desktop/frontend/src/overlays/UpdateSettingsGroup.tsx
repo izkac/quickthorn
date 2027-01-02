@@ -22,7 +22,7 @@ export function UpdateSettingsGroup(props: { initial?: UpdatesSettings; updates?
     <div class="appearance-group__head">
       <p class="appearance-group__label">Updates</p>
     </div>
-    <div class="appearance-choice settings-row transfer-setting-row">
+    <div class="appearance-choice settings-row">
       <div class="appearance-choice__copy">
         <label class="appearance-choice__label" for="updates-check">{UPDATES_CHECK_LABEL}</label>
         <p class="appearance-choice__help" id="updates-check-help">{UPDATES_CHECK_HELP}</p>
@@ -31,6 +31,8 @@ export function UpdateSettingsGroup(props: { initial?: UpdatesSettings; updates?
         </Show>
       </div>
       <div class="settings-row__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${UPDATES_CHECK_LABEL} to default`}
+          disabled={check()} onClick={() => void toggle.set(true)}>Reset to default</button>
         <Show when={props.updates}>
           {(updates) => (
             <button type="button" class="shell-overlay__btn" data-testid="updates-check-now"
@@ -40,8 +42,6 @@ export function UpdateSettingsGroup(props: { initial?: UpdatesSettings; updates?
         <input id="updates-check" class="settings-switch" type="checkbox" checked={check()}
           data-testid="updates-check" data-setting-id="updates.check" aria-describedby="updates-check-help"
           onChange={(event) => void toggle.set(event.currentTarget.checked)} />
-        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${UPDATES_CHECK_LABEL} to default`}
-          disabled={check()} onClick={() => void toggle.set(true)}>Reset to default</button>
       </div>
     </div>
     <Show when={error()}>{(text) => <p class="shell-overlay__error" role="alert">{text()}</p>}</Show>

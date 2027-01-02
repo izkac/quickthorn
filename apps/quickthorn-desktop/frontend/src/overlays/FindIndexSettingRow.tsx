@@ -50,14 +50,14 @@ export function FindIndexSettingRow(props: { initial: FindIndexSetting }) {
         </p>
       </div>
       <div class="settings-row__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn" disabled={busy() || (saved() === "auto" && draft() === "auto")}
+          aria-label="Reset fast name search to default" onClick={() => void save("auto")}>Reset to default</button>
         <select id="find-index-default" class="find-overlay__select" data-setting-id="find.use_system_index"
           aria-describedby="find-index-default-help find-index-default-availability" aria-busy={busy()}
           disabled={busy()} onChange={event => void save(event.currentTarget.value as FindIndexSetting)}>
           <option value="off" selected={draft() === "off"}>Search folders</option>
           <option value="auto" selected={draft() === "auto"}>Use {indexBackendName(probe()?.backend)} when possible</option>
         </select>
-        <button type="button" class="shell-overlay__btn settings-reset-btn" disabled={busy() || (saved() === "auto" && draft() === "auto")}
-          aria-label="Reset fast name search to default" onClick={() => void save("auto")}>Reset to default</button>
       </div>
     </div>
     <Show when={feedback()}>{result =>

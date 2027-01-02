@@ -78,7 +78,8 @@ nothing while a dialog or menu is open.
 
 With a file list focused, type the start of a filename to jump to it. This
 moves the cursor and keeps your marks and filter. After a one-second pause,
-your next character starts a new prefix. Backspace edits it and Escape clears it. Ctrl+Down and
+your next character starts a new prefix. Press the same letter again to go to the next
+name that starts with it. Backspace edits the prefix and Escape clears it. Ctrl+Down and
 Ctrl+Up cycle matching names. Explicitly assigned shortcuts still win. To
 incrementally narrow the list as you type (like Total Commander's quick filter),
 hold **Right Alt** (or **Ctrl+Alt**) + a letter, or press **Ctrl+S** (or **Ctrl+F**
@@ -154,12 +155,23 @@ row or folder menu — or press **Shift+Right-click** or **Ctrl+Shift+F10** — 
 open the native Windows Explorer shell menu (TortoiseGit, TortoiseSVN, 7-Zip,
 etc.) in an isolated helper process. Prefer Explorer on plain right-click (like
 Total Commander)? Set **Settings → General → Right-click menu** (`ui.context_menu`)
-to **Windows Explorer menu** — plain right-click then opens Explorer with quick
+to **Windows Explorer** — plain right-click then opens Explorer with quick
 Quickthorn actions at the top (falling back to Quickthorn's menu for archive/remote items),
 while **Shift+Right-click** and **Ctrl+Shift+F10** open Quickthorn's menu. Labels and shortcut hints come from the
 live command registry, so a binding changed in Settings appears the next time
 the menu opens. Use Arrow keys, **Home**, **End**, **Enter** / **Space**, and
 **Escape**; keyboard dismissal returns focus to the originating file list.
+
+Coming from Total Commander? **Settings → Total Commander** has a switch for each
+default that differs, and **Turn all on** sets them together. With **Mark files
+with the right mouse button** (`ui.right_click_selects`), a right-click marks or
+unmarks the file, dragging with the right button does the same to every row you
+pass, and holding the button for half a second opens the Windows Explorer menu
+(Quickthorn's own menu on macOS and Linux). **Shift+Right-click** opens Quickthorn's
+menu. The other switches use Total Commander's shortcuts, send typed letters to
+the command line, keep marks on **Esc** and empty clicks, ask before drag and drop,
+select the extension when renaming, open a new file in the editor, show sizes in
+bytes and put folder names in brackets.
 
 Click blank space in a pane — below the last row, or anywhere in an empty
 folder — to make that pane active and clear its marks. The cursor stays where it
@@ -1147,6 +1159,13 @@ default), and Large (20px). It applies live and persists independently of row
 density; icons are clamped inside the row, so Large does not make Compact rows
 taller. The same setting is available through
 `quickthorn-cli settings set ui.icon_size large`.
+
+**Date format** and **Time format** set how dates and times look in every list and
+dialog. Choose Standard (`06 Sep 2026`), European, British, US or ISO, or **Custom**
+to pick the order, the separator and a two- or four-digit year. A narrow Modified
+column drops the time but keeps the full date in the format you chose. The terminal
+app uses the same choice; its Standard is `2026-09-06`. Date pickers keep your
+system's format.
 
 ### Folder tree
 

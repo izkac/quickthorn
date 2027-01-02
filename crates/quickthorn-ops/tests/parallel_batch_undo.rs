@@ -296,11 +296,17 @@ fn observation_never_names_a_finished_batch_item_as_current() {
     let mut running: BTreeSet<String> = batch.iter().map(|&n| plan[n].target().display()).collect();
     let mut done = items_done(&engine, id);
     while !running.is_empty() {
-        let current = engine
-            .observation(id)
-            .expect("observation")
-            .current_item
-            .expect("items are in flight, so one is current");
+        // A worker takes its next item a moment before that item is named, so
+        // right after a finish there may briefly be nothing to name.
+        let mut named = None;
+        assert!(
+            eventually(WAIT, || {
+                named = engine.observation(id).expect("observation").current_item;
+                named.is_some()
+            }),
+            "items are left ({running:?}), so one must be named current"
+        );
+        let current = named.expect("just seen");
         assert!(
             running.contains(&current.path),
             "{} is named current but already finished ({running:?})",

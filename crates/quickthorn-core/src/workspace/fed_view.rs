@@ -269,12 +269,17 @@ impl Workspace {
     /// `select.range_to` on a fed tab: mark every row between the cursor and
     /// `row` inclusive (`additive` keeps the other marks; otherwise they are
     /// replaced) and put the cursor on `row`.
-    pub(super) fn select_fed_range_to(&mut self, row: u64, additive: bool) -> crate::Result<()> {
+    pub(super) fn select_fed_range_to(
+        &mut self,
+        row: u64,
+        additive: bool,
+        deselect: bool,
+    ) -> crate::Result<()> {
         let total = self.active_fed_view().map_or(0, |view| view.total());
         if row >= total {
             return Err(crate::CoreError::CursorIndexOutOfRange { index: row, total });
         }
-        self.mark_fed_rows(row as usize, additive);
+        self.mark_fed_rows(row as usize, additive, deselect);
         self.land_find_cursor(row as usize);
         Ok(())
     }
@@ -303,13 +308,13 @@ impl Workspace {
             FedRangeTarget::First => 0,
             FedRangeTarget::Last => total - 1,
         };
-        self.mark_fed_rows(row as usize, true);
+        self.mark_fed_rows(row as usize, true, false);
         self.land_find_cursor(row as usize);
         Ok(())
     }
 
-    /// Mark the rows between the cursor and `row` inclusive.
-    fn mark_fed_rows(&mut self, row: usize, additive: bool) {
+    /// Mark (or unmark) the rows between the cursor and `row` inclusive.
+    fn mark_fed_rows(&mut self, row: usize, additive: bool, deselect: bool) {
         self.update_fed_view(|state, _| {
             let (low, high) = if row < state.cursor {
                 (row, state.cursor)
@@ -321,7 +326,13 @@ impl Workspace {
             } else {
                 BTreeSet::new()
             };
-            selected.extend((low..=high).map(|row| state.hit_id(row)));
+            for hit in (low..=high).map(|row| state.hit_id(row)) {
+                if deselect {
+                    selected.remove(&hit);
+                } else {
+                    selected.insert(hit);
+                }
+            }
             state.set_selected(selected);
         });
     }

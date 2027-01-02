@@ -1,4 +1,5 @@
 import type { FavoriteFailureCause, FavoriteHealthObservation, FavoriteIdentityStatus, FavoriteIdentityUnsupportedReason, HotlistEntry } from "../generated/api";
+import { formatDate } from "../dateTimeFormat";
 
 const failureCauses: Record<FavoriteFailureCause, string> = {
   not_found: "Folder not found", not_a_folder: "Target was not a folder", access_denied: "Access was denied",
@@ -34,7 +35,7 @@ function calendarDayNumber(year: number, month: number, date: number): number {
 function relativeDay(day: string, today: Date): string {
   const [year, month, date] = day.split("-").map(Number);
   const days = calendarDayNumber(today.getFullYear(), today.getMonth(), today.getDate()) - calendarDayNumber(year!, month! - 1, date!);
-  return days === 0 ? "today" : days === 1 ? "yesterday" : days > 1 ? `${days} days ago` : day;
+  return days === 0 ? "today" : days === 1 ? "yesterday" : days > 1 ? `${days} days ago` : formatDate(new Date(year!, month! - 1, date!));
 }
 
 export function recordedHealthLabel(health?: FavoriteHealthObservation | null, today = new Date()): string | null {

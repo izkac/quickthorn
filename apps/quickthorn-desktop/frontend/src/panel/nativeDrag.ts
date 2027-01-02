@@ -22,6 +22,8 @@ interface Dependencies {
   start: (id: number, x: number, y: number) => Promise<void>;
   cancel: (id: number) => Promise<void>;
   finish: (id: number, accepted: boolean) => Promise<void>;
+  /** Asks first when `ui.confirm_drop` is on; absent or null means go ahead. */
+  confirm?: (destination: FileDestination, paths: string[], move: boolean) => Promise<boolean> | null;
   importFiles: (destination: FileDestination, paths: string[], move: boolean) => Promise<number>;
   feedback: (feedback: DragFeedback | null) => void;
   /** The exact target and effect a drop would import into, cleared with the feedback. */
@@ -129,15 +131,22 @@ export class NativeDragController {
     this.#session = null;
     this.#feedback(null);
     if (target != null) this.deps.dropped?.();
-    let accepted = false;
+    let accepted = false, acknowledged = false;
     try {
       if (!valid || target == null || event.paths == null) throw new Error("The drop destination changed or is unavailable; drag again.");
+      const question = this.deps.confirm?.(target, event.paths, move);
+      if (question != null) {
+        // The source must not wait for a person: Linux gives up after 15 s.
+        acknowledged = true;
+        await this.deps.finish(event.id, true).catch(error => this.deps.message(String(error)));
+        if (!(await question)) return;
+      }
       // The folder must be the one first captured for this pane; the target
       // itself is the drop-time one, so a hovered child row is honoured.
       const job = await this.deps.importFiles(target, event.paths, move);
       accepted = true;
       this.deps.accepted(job);
     } catch (error) { this.deps.message(String(error)); }
-    finally { await this.deps.finish(event.id, accepted).catch(error => this.deps.message(String(error))); }
+    finally { if (!acknowledged) await this.deps.finish(event.id, accepted).catch(error => this.deps.message(String(error))); }
   }
 }

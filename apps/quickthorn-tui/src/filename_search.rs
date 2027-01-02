@@ -45,7 +45,7 @@ impl App {
                     && match mode {
                         QuickSearchMode::Typing => !ctrl && !alt,
                         QuickSearchMode::CtrlAlt => ctrl && alt,
-                        QuickSearchMode::Off => false,
+                        QuickSearchMode::Off | QuickSearchMode::CommandLine => false,
                     } =>
             {
                 text = Some(character.to_string());

@@ -228,12 +228,15 @@ pub use quickthorn_api::CursorToArgs;
 
 /// `select.range_to`'s pointer-modifier arguments. `additive` defaults to
 /// false so a frontend may send only the target index for ordinary Shift
-/// replace behavior.
+/// replace behavior. `deselect` unmarks the range instead and leaves every
+/// other mark alone (a right-button drag that started on a marked row).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SelectRangeToArgs {
     pub index: u64,
     #[serde(default)]
     pub additive: bool,
+    #[serde(default)]
+    pub deselect: bool,
 }
 
 /// `select.toggle_at`'s argument: a position in the active tab's current
@@ -747,6 +750,7 @@ mod tests {
         }))
         .expect("explicit additive args");
         assert!(additive.additive);
+        assert!(!additive.deselect, "omitted deselect must mark the range");
 
         let schema = schemars::schema_for!(SelectRangeToArgs);
         let schema = serde_json::to_value(schema).expect("schema serializes");
@@ -1918,7 +1922,7 @@ impl<'de> Deserialize<'de> for FileOpenSystemArgs {
 /// `file.activate`: optional row index (omitted = current cursor), plus
 /// optional source identity/generation so a stale click cannot land.
 /// Same optional-field conventions as [`SelectContextPrepareArgs`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, JsonSchema)]
 pub struct FileActivateArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<u64>,
@@ -1930,6 +1934,12 @@ pub struct FileActivateArgs {
     pub pane: Option<PaneSide>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab: Option<u64>,
+    /// The clicked row's `entry_token`. With it, a listing that changed since
+    /// the row was drawn still activates that object wherever it now sits;
+    /// a gone or replaced object is refused. Without it, the generation must
+    /// match exactly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_token: Option<String>,
 }
 
 impl<'de> Deserialize<'de> for FileActivateArgs {
@@ -1948,6 +1958,8 @@ impl<'de> Deserialize<'de> for FileActivateArgs {
             pane: Option<PaneSide>,
             #[serde(default)]
             tab: Option<u64>,
+            #[serde(default)]
+            entry_token: Option<String>,
         }
         let raw = Option::<Raw>::deserialize(deserializer)?;
         Ok(match raw {
@@ -1958,6 +1970,7 @@ impl<'de> Deserialize<'de> for FileActivateArgs {
                 source_id: r.source_id,
                 pane: r.pane,
                 tab: r.tab,
+                entry_token: r.entry_token,
             },
         })
     }

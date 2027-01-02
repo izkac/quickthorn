@@ -6849,6 +6849,13 @@ expression: rendered
                     "null"
                   ]
                 },
+                "confirm_drop": {
+                  "description": "Ask before dropped files are copied or moved (desktop panes only).",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "confirm_permanent_delete": {
                   "description": "`[safety] confirm_permanent_delete`.",
                   "default": null,
@@ -6875,6 +6882,13 @@ expression: rendered
                 "cursor_style": {
                   "description": "`[ui] cursor_style` — `outline | thin | bar | underline`. `String`, not [`CursorStyleChoice`] — see `preset`'s doc comment.",
                   "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date_format": {
+                  "description": "`[ui] date_format` — `standard` or a pattern such as `DD.MM.YYYY`. Core validates the value.",
                   "type": [
                     "string",
                     "null"
@@ -6938,6 +6952,13 @@ expression: rendered
                     "$ref": "#/definitions/EditorRuleSnapshot"
                   }
                 },
+                "exact_sizes": {
+                  "description": "Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "file_icon_set": {
                   "type": [
                     "string",
@@ -6954,6 +6975,13 @@ expression: rendered
                 "fn_bar_hidden": {
                   "description": "`[ui] fn_bar_hidden` — hide the bottom function-key bar. A boolean has no invalid values to refuse.",
                   "default": null,
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "folder_brackets": {
+                  "description": "Show folder names in square brackets (desktop panes only).",
                   "type": [
                     "boolean",
                     "null"
@@ -7005,6 +7033,13 @@ expression: rendered
                   "default": null,
                   "type": [
                     "string",
+                    "null"
+                  ]
+                },
+                "keep_marks": {
+                  "description": "Escape and a click on empty space keep the marked files (desktop panes only).",
+                  "type": [
+                    "boolean",
                     "null"
                   ]
                 },
@@ -7100,7 +7135,7 @@ expression: rendered
                   ]
                 },
                 "quick_search": {
-                  "description": "Filename quick-search gesture: typing, ctrl_alt or off.",
+                  "description": "Filename quick-search gesture: typing, ctrl_alt, off or command_line.",
                   "anyOf": [
                     {
                       "$ref": "#/definitions/QuickSearchMode"
@@ -7152,6 +7187,20 @@ expression: rendered
                   "description": "Omit to keep the current mode. Core validates `prompt` or `auto`.",
                   "type": [
                     "string",
+                    "null"
+                  ]
+                },
+                "rename_selects_extension": {
+                  "description": "Renaming in the list starts with the extension selected too (desktop panes only).",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "right_click_selects": {
+                  "description": "Right-click marks files and holding the button opens the menu.",
+                  "type": [
+                    "boolean",
                     "null"
                   ]
                 },
@@ -7275,6 +7324,13 @@ expression: rendered
                 },
                 "thumbnail_size": {
                   "description": "`[ui] thumbnail_size` — `small | medium | large`. Core validates the choice.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time_format": {
+                  "description": "`[ui] time_format` — `24h | 12h`. Core validates the choice.",
                   "type": [
                     "string",
                     "null"
@@ -34912,11 +34968,22 @@ expression: rendered
     },
     "QuickSearchMode": {
       "description": "Which typing gesture starts filename quick search in a file list.",
-      "type": "string",
-      "enum": [
-        "typing",
-        "ctrl_alt",
-        "off"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "typing",
+            "ctrl_alt",
+            "off"
+          ]
+        },
+        {
+          "description": "Plain typing goes to the command line, as in Total Commander.",
+          "type": "string",
+          "enum": [
+            "command_line"
+          ]
+        }
       ]
     },
     "QuickSearchStatus": {
@@ -39214,6 +39281,14 @@ expression: rendered
         }
       }
     },
+    "TimeFormat": {
+      "description": "The clock used for times of day (`[ui] time_format`).",
+      "type": "string",
+      "enum": [
+        "24h",
+        "12h"
+      ]
+    },
     "TimelineGroup": {
       "description": "Calendar group for one entry in a Timeline window.",
       "type": "string",
@@ -40471,6 +40546,11 @@ expression: rendered
           "default": true,
           "type": "boolean"
         },
+        "confirm_drop": {
+          "description": "Ask before dropped files are copied or moved (desktop panes only).",
+          "default": false,
+          "type": "boolean"
+        },
         "context_menu": {
           "description": "Which menu opens on a plain right-click in the desktop file panes (`quickthorn` = Quickthorn's menu, `system` = Windows Explorer menu with Quickthorn items).\n\nDefaulting this additive field keeps older serialized snapshots valid input while every newly produced snapshot still carries the value.",
           "default": "quickthorn",
@@ -40488,6 +40568,11 @@ expression: rendered
               "$ref": "#/definitions/CursorStyleChoice"
             }
           ]
+        },
+        "date_format": {
+          "description": "How dates look: `standard`, or a pattern such as `DD.MM.YYYY`.",
+          "default": "standard",
+          "type": "string"
         },
         "default_column_set": {
           "description": "Column set a new tab starts with; default `default`.",
@@ -40507,6 +40592,11 @@ expression: rendered
             }
           ]
         },
+        "exact_sizes": {
+          "description": "Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).",
+          "default": false,
+          "type": "boolean"
+        },
         "file_icon_set": {
           "description": "File and folder artwork in desktop panes.",
           "default": "outline",
@@ -40522,6 +40612,11 @@ expression: rendered
         },
         "fn_bar_hidden": {
           "description": "Hide the bottom function-key bar; default `false` (bar visible).\n\nDefaulting this additive field keeps older serialized snapshots valid input while every newly produced snapshot still carries the value.",
+          "default": false,
+          "type": "boolean"
+        },
+        "folder_brackets": {
+          "description": "Show folder names in square brackets (desktop panes only).",
           "default": false,
           "type": "boolean"
         },
@@ -40556,6 +40651,11 @@ expression: rendered
             }
           ]
         },
+        "keep_marks": {
+          "description": "Escape and a click on empty space keep the marked files (desktop panes only).",
+          "default": false,
+          "type": "boolean"
+        },
         "mouse_back_button": {
           "description": "Where the mouse's back button goes in the desktop panes (`previous` = the folder shown before, `parent` = one folder up).",
           "default": "previous",
@@ -40584,6 +40684,16 @@ expression: rendered
           "items": {
             "type": "string"
           }
+        },
+        "rename_selects_extension": {
+          "description": "Renaming in the list starts with the extension selected too (desktop panes only).",
+          "default": false,
+          "type": "boolean"
+        },
+        "right_click_selects": {
+          "description": "Right-click marks files and holding the button opens the menu, as in Total Commander (desktop panes only).",
+          "default": false,
+          "type": "boolean"
         },
         "row_hover": {
           "description": "Highlight the file row under the mouse pointer; default `true`.",
@@ -40640,6 +40750,15 @@ expression: rendered
           "allOf": [
             {
               "$ref": "#/definitions/ThumbnailSize"
+            }
+          ]
+        },
+        "time_format": {
+          "description": "The clock used for every time of day; default `24h`.",
+          "default": "24h",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TimeFormat"
             }
           ]
         },

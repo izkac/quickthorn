@@ -150,7 +150,7 @@ Moving the cursor or toggling selection SHALL update the rendered window without
 - **THEN** the panel shows the new cursor row and does not recreate the pane chrome solely to apply that update
 
 ### Requirement: The mouse places the cursor
-A plain single click on a row SHALL dispatch `cursor.to` with that row's view index; when the click lands in the inactive pane, the shell SHALL switch the active pane first because the index-addressed command acts on core's active pane. A Ctrl-click SHALL dispatch core's toggle-at-index selection command. A Shift-click SHALL dispatch core's inclusive range-to-index command, with Ctrl+Shift requesting additive range behavior. A double-click SHALL dispatch shared `file.activate` with the clicked row’s source identity, generation and view index so core validates the target and places its cursor coherently. It SHALL activate that one item exactly once, independent of marked batch sources. Checkbox, menu and active editor events SHALL NOT also activate the row.
+A plain single click on a row SHALL dispatch `cursor.to` with that row's view index; when the click lands in the inactive pane, the shell SHALL switch the active pane first because the index-addressed command acts on core's active pane. A Ctrl-click SHALL dispatch core's toggle-at-index selection command. A Shift-click SHALL dispatch core's inclusive range-to-index command, with Ctrl+Shift requesting additive range behavior. A double-click SHALL dispatch shared `file.activate` with the clicked row’s source identity, generation, view index and, when the row has one, its entry token so core validates the target and places its cursor coherently. With an entry token, a listing that changed since the row was drawn SHALL still activate that object wherever it now sits, and SHALL refuse when no row carries the token. The synthetic parent row SHALL be checked by source identity only: it stays pinned at index 0, so a listing that changed since it was drawn (the generation moved on) SHALL NOT refuse a double-click on it. It SHALL activate that one item exactly once, independent of marked batch sources. Rapid clicks on the parent row without moving the mouse SHALL go up once for every two clicks, although the browser reports a double-click only for the second click; on other rows, clicks after the second SHALL NOT activate again. Checkbox, menu and active editor events SHALL NOT also activate the row.
 
 Pointer hover alone MUST remain visually passive: it SHALL NOT add a row highlight or change the core cursor, selection, or active pane. Keyboard navigation MUST continue to show one unambiguous core cursor while the pointer remains over any row.
 
@@ -163,6 +163,18 @@ The frontend MUST forward the index and modifier intent but MUST NOT hold a rang
 #### Scenario: Click places the cursor
 - **WHEN** the user clicks a row in the active pane without a selection modifier
 - **THEN** the cursor lands on that row and existing selection membership is unchanged
+
+#### Scenario: Double-click on a row in a changing folder
+- **WHEN** the user double-clicks a folder row after the listing changed and moved that row since it was drawn
+- **THEN** core enters the double-clicked folder, not whatever now sits at the drawn index
+
+#### Scenario: Double-click on the parent row in a changing folder
+- **WHEN** the user double-clicks the parent row after the folder's listing changed since the row was drawn
+- **THEN** the pane goes up one folder instead of refusing a stale generation
+
+#### Scenario: Rapid clicks on the parent row
+- **WHEN** the user clicks the parent row six times quickly without moving the mouse
+- **THEN** the pane goes up three folders
 
 #### Scenario: Click in the inactive pane switches first
 - **WHEN** the user clicks a row in the inactive pane
@@ -637,7 +649,7 @@ MUST NOT be presented to the user as an error.
 - **THEN** the pane requests the visible types at the new size and ignores the late answer
 
 ### Requirement: Extension column reuses loaded names and existing sort
-Panes SHALL show Name, Ext, Size, and Modified columns with aligned headers and cells. For files the extension SHALL be the suffix after the last non-leading dot, and Name SHALL display the filename without that suffix while the Ext column shows it beside it (Total Commander; UX-23, 2026-11-21 — this supersedes the approved images' full-filename Name cell); directories and dotfiles without another dot SHALL retain their full name and an empty extension. Full filenames SHALL remain accessible and authoritative for paths, filters, selection, and activation. Ext sorting SHALL use existing core `SortKey::Ext`, with no extra I/O, listing fields, or full-list frontend processing. The active column's sort caret SHALL sit directly after its label (`Name ↑`). A Modified cell too narrow for the full date SHALL show a compact form — `06 Sep 13:22` for the current year, `06 Sep 2025` otherwise — rather than cutting the time. The Ext, Size and Modified columns SHALL be resizable by dragging their left header edge (Name takes the remainder); one set of widths SHALL apply to both panes and SHALL persist through core's typed `ui.column_widths` setting when a drag completes. A press on a column edge MUST NOT sort.
+Panes SHALL show Name, Ext, Size, and Modified columns with aligned headers and cells. For files the extension SHALL be the suffix after the last non-leading dot, and Name SHALL display the filename without that suffix while the Ext column shows it beside it (Total Commander; UX-23, 2026-11-21 — this supersedes the approved images' full-filename Name cell); directories and dotfiles without another dot SHALL retain their full name and an empty extension. Full filenames SHALL remain accessible and authoritative for paths, filters, selection, and activation. Ext sorting SHALL use existing core `SortKey::Ext`, with no extra I/O, listing fields, or full-list frontend processing. The active column's sort caret SHALL sit directly after its label (`Name ↑`). A Modified cell too narrow for the full date SHALL show a compact form — `06 Sep 13:22` for the current year, `06 Sep 2025` otherwise — rather than cutting the time. When `ui.date_format` is not `standard`, the compact form SHALL be the full date in that format without the time. The Ext, Size and Modified columns SHALL be resizable by dragging their left header edge (Name takes the remainder); one set of widths SHALL apply to both panes and SHALL persist through core's typed `ui.column_widths` setting when a drag completes. A press on a column edge MUST NOT sort.
 
 #### Scenario: Compound and hidden names
 - **WHEN** the pane contains `archive.tar.gz`, `.bashrc`, `.config.json`, and a directory named `folder.d`
@@ -708,7 +720,7 @@ The pane SHALL render core-reconciled marks and cursor, reveal a newly reconcile
 
 ### Requirement: Pane background clicks have explicit scope
 
-A plain left-click on pane background SHALL activate the pane, clear marks through core and retain a valid current row. While a pane shows find results the clear removes the fed hits' marks only; the folder's own marks underneath stay for Close results. Empty panes SHALL remain keyboard-focusable. Background right-click SHALL activate the pane and open a captured current-folder menu without changing marks. The menu SHALL offer Paste, New folder, New file, Refresh, Sort and folder Properties through existing commands, disabling unavailable actions with a reason. Folder actions SHALL NOT accidentally use marked files, and stale folder contexts SHALL refuse rather than redirect.
+A plain left-click on pane background SHALL activate the pane, clear marks through core (unless `ui.keep_marks` is on) and retain a valid current row. While a pane shows find results the clear removes the fed hits' marks only; the folder's own marks underneath stay for Close results. Empty panes SHALL remain keyboard-focusable. Background right-click SHALL activate the pane and open a captured current-folder menu without changing marks. The menu SHALL offer Paste, New folder, New file, Refresh, Sort and folder Properties through existing commands, disabling unavailable actions with a reason. Folder actions SHALL NOT accidentally use marked files, and stale folder contexts SHALL refuse rather than redirect.
 
 #### Scenario: Blank left-click clears only marks
 - **WHEN** the user left-clicks blank space in a pane containing marked files
@@ -721,6 +733,35 @@ A plain left-click on pane background SHALL activate the pane, clear marks throu
 #### Scenario: Empty pane supports creation
 - **WHEN** an empty pane’s background menu opens
 - **THEN** available creation/Paste/Refresh actions remain reachable and keyboard focus is valid
+
+### Requirement: The right mouse button can mark files
+With `ui.right_click_selects` on, a right-button click on a row SHALL toggle that row's mark on release. Dragging with the right button SHALL give every row passed the first row's new state and keep other marks. Holding the button on a row for 500 ms without dragging SHALL mark nothing and open the native Windows Explorer menu, or Quickthorn's menu where no native menu exists; releasing the held button SHALL NOT choose an item in the native menu. Shift+Right-click SHALL open Quickthorn's menu, and Shift+F10 and the Menu key SHALL open the Explorer menu. The parent row SHALL never be marked. With the setting off, right-click SHALL follow `ui.context_menu`.
+
+#### Scenario: Click marks a file
+- **WHEN** the setting is on and the user right-clicks an unmarked file
+- **THEN** the file is marked, the cursor is on it and no menu opens
+
+#### Scenario: Drag unmarks a range
+- **WHEN** the user presses the right button on a marked row and drags over the next two marked rows
+- **THEN** all three rows are unmarked and marks elsewhere stay
+
+#### Scenario: Hold opens the menu
+- **WHEN** the user holds the right button on a file for half a second
+- **THEN** the menu for that file opens and marks are unchanged
+
+### Requirement: Dropping files can ask first
+With `ui.confirm_drop` on, a drop on a pane SHALL show whether files will be copied or moved and where, and SHALL start nothing until the user accepts. Cancel SHALL change no files. A drop from another app SHALL be acknowledged to that app before the question.
+
+#### Scenario: Cancelled drop
+- **WHEN** files are dropped on the other pane and the user chooses Cancel
+- **THEN** no copy or move starts
+
+### Requirement: Rows can show exact sizes and bracketed folders
+With `ui.exact_sizes` on, the Size column SHALL show whole byte counts with digit grouping; a folder whose size was not computed SHALL still show “—”. With `ui.folder_brackets` on, folder names SHALL be drawn in square brackets without changing the name that commands, rename or assistive technology receive. With `ui.rename_selects_extension` on, an inline rename SHALL open with the whole name selected.
+
+#### Scenario: Exact size
+- **WHEN** `ui.exact_sizes` is on and a file has 1234567 bytes
+- **THEN** its Size cell shows all seven digits
 
 ### Requirement: Mouse side buttons navigate the pane under the pointer
 

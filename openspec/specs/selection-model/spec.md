@@ -185,7 +185,7 @@ Core SHALL support inclusive anchored Shift+Up/Down/PageUp/PageDown/Home/End ran
 
 ### Requirement: Escape in an active pane clears transient state, then the selection
 
-In a desktop pane list, `Escape` SHALL act on the first of these that applies and do nothing else: (1) close the Quick Filter bar when it is open and empty; (2) clear an active Type-to-Jump prefix; (3) clear a non-empty committed quick filter (closing its bar); (4) clear the selection through core's `select.clear` when it is non-empty. With none of these, `Escape` SHALL do nothing. An empty Quick Filter bar SHALL also close when the pane's folder changes. Modal chrome keeps its own `Escape` (cancel); the pane rule applies only while the pane list owns the keyboard. `select.clear` stays reachable from `quickthorn-cli` and the palette.
+In a desktop pane list, `Escape` SHALL act on the first of these that applies and do nothing else: (1) close the Quick Filter bar when it is open and empty; (2) clear an active Type-to-Jump prefix; (3) clear a non-empty committed quick filter (closing its bar); (4) clear the selection through core's `select.clear` when it is non-empty. Step 4 SHALL NOT apply while `ui.keep_marks` is on. With none of these, `Escape` SHALL do nothing. An empty Quick Filter bar SHALL also close when the pane's folder changes. Modal chrome keeps its own `Escape` (cancel); the pane rule applies only while the pane list owns the keyboard. `select.clear` stays reachable from `quickthorn-cli` and the palette.
 
 #### Scenario: Escape closes an empty filter bar before touching marks
 - **WHEN** the Quick Filter bar is open and empty, entries are marked, and Escape is pressed in the list
@@ -194,6 +194,10 @@ In a desktop pane list, `Escape` SHALL act on the first of these that applies an
 #### Scenario: Escape clears the selection
 - **WHEN** no filter bar is open, no Type-to-Jump prefix is active, entries are marked and Escape is pressed
 - **THEN** `select.clear` runs once and no entry stays marked
+
+#### Scenario: Escape keeps marks when asked to
+- **WHEN** `ui.keep_marks` is on, no filter or Type-to-Jump prefix is active, entries are marked and Escape is pressed
+- **THEN** the marks are unchanged
 
 #### Scenario: Folder change closes an empty filter bar
 - **WHEN** the Quick Filter bar is open and empty and the pane navigates to another folder

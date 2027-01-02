@@ -142,7 +142,10 @@ impl Workspace {
             cursor_epoch,
             args.generation,
             args.source_id,
-            crate::session::CapturedToken::Absent,
+            match args.entry_token.as_deref() {
+                Some(token) if !token.is_empty() => crate::session::CapturedToken::Follow(token),
+                _ => crate::session::CapturedToken::Absent,
+            },
         )?;
         let side = self.active_side();
         let tab = self.column_mut(side).active_mut();
@@ -152,16 +155,13 @@ impl Workspace {
         Ok(())
     }
 
-    /// Place the cursor on the parent entry after the same generation and
-    /// source checks a content row would get. The parent has no id to resolve.
+    /// Place the cursor on the parent entry after the source check a content
+    /// row would get. The parent has no id to resolve, and it stays pinned at
+    /// index 0 whatever lands, sorts or rescans, so the generation is not
+    /// checked: in a folder that keeps changing, a double-click on `..` would
+    /// otherwise be refused whenever the listing moved between render and click.
     fn land_activation_on_parent(&mut self, args: FileActivateArgs) -> Result<()> {
         let file = self.active_tab().file()?;
-        if let Some(expected) = args.generation {
-            let actual = file.session().generation();
-            if expected != actual {
-                return Err(CoreError::CursorGenerationMismatch { expected, actual });
-            }
-        }
         if let Some(expected) = args.source_id {
             let actual = file.session().source_id();
             if expected == 0 || expected != actual {

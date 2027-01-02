@@ -3,6 +3,7 @@ import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SvnChangeRow, SvnServerCheckState } from "../generated/api";
+import { formatDateTime } from "../dateTimeFormat";
 import { SvnChangesOverlay } from "./SvnChangesOverlay";
 
 const { query, dispatch } = vi.hoisted(() => ({ query: vi.fn(), dispatch: vi.fn() }));
@@ -128,7 +129,7 @@ it("shows server-only rows with blank local columns and retains them after a fai
   expect(option(locked.path).getAttribute("aria-disabled")).toBe("true");
   button("Check server").click();
   await vi.waitFor(() => expect(document.body.textContent).toMatch(/authentication failed.*credentials required/i));
-  expect(document.body.textContent).toContain(new Date(checkedAt * 1000).toISOString());
+  expect(document.body.textContent).toContain(formatDateTime(new Date(checkedAt * 1000), { seconds: true }));
   expect(option(updated.path).textContent).toContain("* Out of date");
   expect(option(locked.path).textContent).toContain("Lock owner: repo-user");
 });
@@ -169,7 +170,7 @@ it("renders SVN headers, independent status columns and markers from an explicit
   button("Check server").click();
   await vi.waitFor(() => expect(body()).toMatch(/Checking server/));
   expect(dispatch).toHaveBeenCalledWith("CheckSvnServer");
-  await vi.waitFor(() => expect(body()).toContain(new Date(checkedAt * 1000).toISOString()));
+  await vi.waitFor(() => expect(body()).toContain(formatDateTime(new Date(checkedAt * 1000), { seconds: true })));
   expect(option(changed.path).textContent).toContain("* Out of date");
   expect(option(changed.path).textContent).toContain(owner);
   button("Check server").click();

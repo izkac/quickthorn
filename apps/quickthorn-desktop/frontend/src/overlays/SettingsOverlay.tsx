@@ -30,6 +30,7 @@ import { ManagedFoldersSettings } from "./ManagedFoldersSettings";
 import { loadManagedSettings, managedSettingsSearch } from "./managedSettings";
 import { UNDO_SETTINGS_SEARCH } from "./undoSettings";
 import { ToolsSection } from "./ToolsSection";
+import { TotalCommanderSection } from "./TotalCommanderSection";
 import { UserCommandsCard, type UserCommandsCardProps } from "./UserCommandsCard";
 import { VcsSection, type VcsSectionProps } from "./VcsSection";
 import {
@@ -56,6 +57,7 @@ const SECTION_ICONS: Record<SettingsSectionId, PhosphorIconName> = {
   tools: "wrench",
   vcs: "gitBranch",
   general: "gear",
+  "total-commander": "squaresFour",
   performance: "gear",
   archives: "file",
   managed: "folderPlus",
@@ -488,6 +490,12 @@ export function SettingsOverlay(props: SettingsOverlayProps) {
                 onSvnChange={props.onSvnSettingChange}
                 quickActions={props.vcsQuickActionsSettings}
                 onQuickActionsChange={props.onVcsQuickActionsChange}
+                trackWrite={(write) => saveTracker.track(write)}
+              />
+            </Match>
+            <Match when={activeSection() === "total-commander"}>
+              <TotalCommanderSection
+                onRegistryChange={props.onCommandRegistryChange}
                 trackWrite={(write) => saveTracker.track(write)}
               />
             </Match>

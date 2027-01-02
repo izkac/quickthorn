@@ -194,6 +194,100 @@ fn phase4_quick_search_cycles_visible_unicode_names_and_rejects_invalid_input() 
     assert_eq!(cursor_name(&ws), before);
 }
 
+/// Types one letter after each pause and returns the file the cursor is on.
+fn type_letters(
+    ws: &mut Workspace,
+    clock: &crate::clock::test_support::LocalTestClock,
+    keys: &[(&str, u64)],
+) -> Vec<String> {
+    keys.iter()
+        .map(|(letter, pause_ms)| {
+            clock.advance(Duration::from_millis(*pause_ms));
+            search(ws, "text", Some(letter)).expect("type letter");
+            cursor_name(ws).expect("cursor")
+        })
+        .collect()
+}
+
+#[test]
+fn phase4_quick_search_same_letter_goes_to_the_next_match() {
+    let clock = crate::clock::test_support::LocalTestClock::new();
+    let mut ws = workspace(
+        FakeVfs::builder()
+            .dir("/a")
+            .file("/a/b1", 1)
+            .file("/a/b2", 1)
+            .file("/a/b3", 1)
+            .file("/a/c1", 1)
+            .dir("/b")
+            .build(),
+    );
+    settle(&mut ws);
+    ws.clock = Arc::new(clock.clone());
+    // Quick and slow presses, either case, and around the end.
+    assert_eq!(
+        type_letters(
+            &mut ws,
+            &clock,
+            &[
+                ("b", 0),
+                ("b", 100),
+                ("B", 100),
+                ("b", 100),
+                ("b", 5000),
+                ("b", 5000)
+            ],
+        ),
+        ["b1", "b2", "b3", "b1", "b2", "b3"]
+    );
+    // Another letter still extends the prefix, or starts over after a pause.
+    assert_eq!(
+        type_letters(
+            &mut ws,
+            &clock,
+            &[("2", 100), ("c", 5000), ("c", 100), ("b", 5000)]
+        ),
+        ["b2", "c1", "c1", "b1"]
+    );
+    // Escape forgets the letter, so the next press starts at the first match.
+    search(&mut ws, "next", None).expect("next");
+    search(&mut ws, "clear", None).expect("clear");
+    assert_eq!(type_letters(&mut ws, &clock, &[("b", 100)]), ["b1"]);
+}
+
+#[test]
+fn phase4_quick_search_same_letter_keeps_names_that_repeat_it_reachable() {
+    let clock = crate::clock::test_support::LocalTestClock::new();
+    let mut ws = workspace(
+        FakeVfs::builder()
+            .dir("/a")
+            .file("/a/b1", 1)
+            .file("/a/bbq", 1)
+            .file("/a/bc", 1)
+            .file("/a/bd", 1)
+            .dir("/b")
+            .build(),
+    );
+    settle(&mut ws);
+    ws.clock = Arc::new(clock.clone());
+    // "bb" finds bbq; from there on the letter visits every match in turn.
+    assert_eq!(
+        type_letters(
+            &mut ws,
+            &clock,
+            &[
+                ("b", 0),
+                ("b", 100),
+                ("b", 100),
+                ("b", 100),
+                ("b", 100),
+                ("b", 100)
+            ],
+        ),
+        ["b1", "bbq", "bc", "bd", "b1", "bbq"]
+    );
+}
+
 #[test]
 fn phase4_quick_search_timeout_filter_scope_and_navigation_are_core_owned() {
     let clock = crate::clock::test_support::LocalTestClock::new();

@@ -23,6 +23,7 @@ import type { JobInfo, OpKind } from "../generated/api";
 import type { PhosphorIconName } from "../icons/phosphor";
 import { displayPath } from "../nativePath";
 import { transferFacts } from "./transferFacts";
+import { formatTime } from "../dateTimeFormat";
 
 /**
  * The language History formats dates, times and numbers in: the UI's own
@@ -203,12 +204,11 @@ function status(job: JobInfo): { status: string; statusTone: HistoryStatusTone }
 }
 
 /**
- * `finish_time` as two-digit 24-hour "08:55" on the reader's local wall
- * clock. No seconds: the day heading above carries the date.
+ * `finish_time` as "08:55" on the reader's local wall clock, in the chosen
+ * time format. No seconds: the day heading above carries the date.
  */
-const timeFormat = new Intl.DateTimeFormat(HISTORY_LOCALE, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function formatFinishTime(finishTimeMs: number): string {
-  return timeFormat.format(finishTimeMs);
+  return formatTime(new Date(finishTimeMs));
 }
 
 function routePart(path: string, shown: string): HistoryRoutePart {

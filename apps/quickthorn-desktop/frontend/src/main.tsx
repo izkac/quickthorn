@@ -106,7 +106,7 @@ import {
   type ConfirmDeleteRequest,
 } from "./keys/confirmDelete";
 import { claimsBrowserAccelerator, CommandKeyHold, routeKeyDown, type RoutableKeyEvent } from "./keys/keyboardRoute";
-import { applyFilenameSearchMode, filenameSearchInput, filenameSearchMode, isRightAltPressed, quickFilterSeedInput, setRightAltPressed } from "./keys/quickSearchInput";
+import { filenameSearchInput, filenameSearchMode, isRightAltPressed, quickFilterSeedInput, setRightAltPressed } from "./keys/quickSearchInput";
 import { routeFilenameSearch } from "./keys/filenameSearchRoute";
 import { previewSelectionCommand } from "./panel/selectionPreview";
 import { LinkPrompt } from "./keys/LinkPrompt";
@@ -160,6 +160,9 @@ import { pickerBindingHint } from "./overlays/pickerHint";
 import type { FavoriteMutationResult, FolderOpenContext, FolderOpenMode, HotlistGoArgs } from "./generated/api";
 import { executePaletteCommand, loadAllCommands } from "./overlays/palette";
 import { PaletteOverlay } from "./overlays/PaletteOverlay";
+import { DropConfirmDialog, type DropQuestion } from "./overlays/DropConfirmDialog";
+import { applyTcCompat, tcCompat } from "./tcCompat";
+import { applyDateTimeFormat } from "./dateTimeFormat";
 const HelpOverlay = lazy(() => import("./overlays/HelpOverlay").then((m) => ({ default: m.HelpOverlay })));
 import {
   createHelpFocusRestorer,
@@ -549,7 +552,8 @@ async function loadAndApplyTheme(): Promise<SettingsSnapshot | null> {
       applySelectionOpacity(result.Settings.ui.selection_opacity ?? 100);
       applyRowHover(result.Settings.ui.row_hover ?? true);
       applyRowHoverColor(result.Settings.ui.row_hover_color ?? "subtle");
-      applyFilenameSearchMode(result.Settings.keymap.quick_search ?? "typing");
+      applyTcCompat(result.Settings);
+      applyDateTimeFormat(result.Settings.ui);
       return result.Settings;
     }
     // The bridge answered a different query than the one asked (see
@@ -667,6 +671,8 @@ function Pane(props: {
   onSystemContextMenu?: (intent: ContextMenuIntent) => void;
   /** When true, plain right-click opens the native Explorer menu on release. */
   defaultSystemContextMenu?: boolean;
+  /** When true, right-click marks rows and holding the button opens the menu. */
+  rightClickSelects?: boolean;
   /** Plain click on blank pane space: activate that pane and clear its marks. */
   onBackgroundClick: (side: PaneSide) => void;
   /** Escape in a pane list with nothing transient to close: clear its marks. */
@@ -984,6 +990,7 @@ function Pane(props: {
                 onContextMenu={props.onContextMenu}
                 onSystemContextMenu={props.onSystemContextMenu}
                 defaultSystemContextMenu={props.defaultSystemContextMenu}
+                rightClickSelects={props.rightClickSelects}
                 onBackgroundClick={() => props.onBackgroundClick(props.pane.side)}
                 onEscapeClearSelection={() => props.onEscapeClearSelection(props.pane.side)}
                 onBackgroundContextMenu={props.onBackgroundContextMenu}
@@ -1274,6 +1281,8 @@ function App(props: AppProps) {
       resolver.invalidateCache();
       setDockEnabled(settings.ui.command_dock ?? true);
       setContextMenuMode(settings.ui.context_menu ?? "quickthorn");
+      applyTcCompat(settings);
+      applyDateTimeFormat(settings.ui);
       setMouseBackButton(settings.ui.mouse_back_button ?? "previous");
       setClipboardSettings(settings.clipboard);
       dock.refreshState(value => value + 1);
@@ -1312,9 +1321,20 @@ function App(props: AppProps) {
       return accepted;
     },
   });
+  const [dropQuestion, setDropQuestion] = createSignal<DropQuestion | null>(null);
+  /** Null when drops need no question (`ui.confirm_drop` is off). */
+  const askBeforeDrop = (drop: Omit<DropQuestion, "answer">): Promise<boolean> | null => {
+    if (tcCompat().confirm_drop !== true) return null;
+    dropQuestion()?.answer(false);
+    return new Promise(resolve => setDropQuestion({
+      ...drop,
+      answer: accepted => { setDropQuestion(null); resolve(accepted); },
+    }));
+  };
   const dragDrop = createDragDropOrchestrator({
     state: dragState,
     setState: setDragState,
+    confirm: operation => askBeforeDrop({ move: operation.effect === "move", folder: operation.destination?.path }),
     transfer: (intent) => coreCommands.transfer(intent),
     refreshWorkspace: refreshWorkspaceForChrome,
     publishFeedback: setDragFeedback,
@@ -1329,6 +1349,7 @@ function App(props: AppProps) {
     start: (id, x, y) => invoke("drag_start", {id, x, y}),
     cancel: id => invoke("drag_cancel", {id}),
     finish: (id, accepted) => invoke("drag_finish", {id, accepted}),
+    confirm: (destination, paths, move) => askBeforeDrop({ move, count: paths.length, folder: destination.path }),
     importFiles: async (destination, paths, move) => {
       const result = await coreCommands.dispatch({ImportFiles: {destination, sources: paths,
         intent: move ? "Move" : "Copy", conflict: "Ask", error: "Continue"}});
@@ -1965,7 +1986,9 @@ function App(props: AppProps) {
   });
   const [systemMenuAvailable, setSystemMenuAvailable] = createSignal(false);
   const [shellMenuActive, setShellMenuActive] = createSignal(false);
-  const explorerMenuDefault = () => systemMenuAvailable() && contextMenuMode() === "system";
+  // Holding the right button opens the Explorer menu, as in Total Commander.
+  const explorerMenuDefault = () =>
+    systemMenuAvailable() && (contextMenuMode() === "system" || tcCompat().right_click_selects === true);
 
   // Pre-warm the isolated Windows shell-menu worker whenever Explorer-default
   // mode is active so the first plain right-click avoids the cold DLL load.
@@ -2048,6 +2071,7 @@ function App(props: AppProps) {
     intent: ContextMenuIntent,
     opts: {
       extendedVerbs: boolean;
+      rightButtonHeld?: boolean;
       keyboard: boolean;
       includeQuickthornItems: boolean;
       fallbackToQuickthornMenu: boolean;
@@ -2104,6 +2128,7 @@ function App(props: AppProps) {
         clientY: intent.anchor.y,
         excludeRect: intent.excludeRect,
         extendedVerbs: opts.extendedVerbs,
+        rightButtonHeld: opts.rightButtonHeld,
         keyboard: opts.keyboard,
         ...(opts.includeQuickthornItems
           ? {
@@ -2341,6 +2366,7 @@ function App(props: AppProps) {
         capturedScope == null ? intent : { ...intent, scope: capturedScope },
         {
           extendedVerbs: intent.extendedVerbs === true,
+          rightButtonHeld: intent.rightButtonHeld === true,
           keyboard: intent.invocation === "keyboard",
           includeQuickthornItems: explorerDefault,
           fallbackToQuickthornMenu: explorerDefault && !isFindMode,
@@ -6197,7 +6223,10 @@ function App(props: AppProps) {
   function routeBackgroundClickFromMouse(side: PaneSide): Promise<boolean> {
     setMessage(null);
     suspendRename("left-the-row");
-    return runPointerPlan(side, pointerBackgroundPlan({ activePane: resolveActiveSide(), targetPane: side }));
+    return runPointerPlan(side, pointerBackgroundPlan(
+      { activePane: resolveActiveSide(), targetPane: side },
+      tcCompat().keep_marks === true,
+    ));
   }
 
   /**
@@ -6545,6 +6574,7 @@ function App(props: AppProps) {
         generation: target.generation,
         pane: target.pane,
         tab: target.tab,
+        ...(target.entry_token ? { entry_token: target.entry_token } : {}),
       }));
       handleExecutedCommand("file.activate");
     } catch (err) {
@@ -6562,7 +6592,7 @@ function App(props: AppProps) {
   const quickViewGitRevision = () =>
     `${gitSettings()?.enabled === true}:${Object.values(gitRevisions).reduce((sum, n) => sum + n, 0)}`;
   const overlayChordState = () => ({
-    confirmDeleteOpen: confirmDeleteGate.pending() !== null,
+    confirmDeleteOpen: confirmDeleteGate.pending() !== null || dropQuestion() != null,
     introOpen: introOpen(),
     namePromptOpen: namePromptId() != null || archivePasswords.prompt() != null || archiveJobPrompt() != null,
     paletteOpen: paletteOpen(),
@@ -6711,9 +6741,13 @@ function App(props: AppProps) {
           feed: () => resolver.feed(keyEvent, clickedPane
             ? async () => await clickedPane.ready && dockEntryAllowed()
             : dockEntryAllowed, isCommandDockChord(keyEvent, dockBindings())),
-          executed: pane => ({ kind: "executed", id: "cursor.quick_search", pane }),
-          current: () => list === document.activeElement && list?.dataset.sourceId === String(listTarget?.source_id) && list?.dataset.tab === String(listTarget?.tab) && !shouldSuppressChords(overlayChordState()),
-          execute: args => execute("cursor.quick_search", args),
+          executed: pane => filenameSearchMode() === "command_line" ? { kind: "ignored" }
+            : { kind: "executed", id: "cursor.quick_search", pane },
+          current: () => (list === document.activeElement || (filenameSearchMode() === "command_line" && dock.hasFocus())) && list?.dataset.sourceId === String(listTarget?.source_id) && list?.dataset.tab === String(listTarget?.tab) && !shouldSuppressChords(overlayChordState()),
+          execute: async args => {
+            if (filenameSearchMode() === "command_line") dock.handleEntry("cmdline.focus", args.text ?? "");
+            else await execute("cursor.quick_search", args);
+          },
           quickFilterSeed: filterSeed && listTarget ? {
             seed: filterSeed,
             open: () => {
@@ -7440,6 +7474,7 @@ function App(props: AppProps) {
                   onContextMenu={(intent) => void openContextMenu(intent)}
                   onSystemContextMenu={(intent) => void openSystemContextMenu(intent)}
                   defaultSystemContextMenu={explorerMenuDefault()}
+                  rightClickSelects={tcCompat().right_click_selects === true}
                   onBackgroundClick={(side) => void routeBackgroundClickFromMouse(side)}
                   onEscapeClearSelection={(side) => void clearSelectionFromEscape(side)}
                   onBackgroundContextMenu={(intent) => void openFolderContextMenu(intent)}
@@ -7533,6 +7568,7 @@ function App(props: AppProps) {
                   onContextMenu={(intent) => void openContextMenu(intent)}
                   onSystemContextMenu={(intent) => void openSystemContextMenu(intent)}
                   defaultSystemContextMenu={explorerMenuDefault()}
+                  rightClickSelects={tcCompat().right_click_selects === true}
                   onBackgroundClick={(side) => void routeBackgroundClickFromMouse(side)}
                   onEscapeClearSelection={(side) => void clearSelectionFromEscape(side)}
                   onBackgroundContextMenu={(intent) => void openFolderContextMenu(intent)}
@@ -8404,6 +8440,9 @@ function App(props: AppProps) {
           void queue.openDetails(jobId);
         }}
       />
+      <Show when={dropQuestion()} keyed>
+        {(question) => <DropConfirmDialog question={question} />}
+      </Show>
       <Show when={pendingUserCommandConfirm()} keyed>
         {(pending) => (
           <UserCommandConfirmDialog

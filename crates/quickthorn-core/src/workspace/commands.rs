@@ -1139,7 +1139,13 @@ fn attach_handlers(registry: &mut Registry<Workspace>) -> Result<()> {
     )?;
     registry.attach_handler::<SelectRangeToArgs, _>(
         CommandId::new("select.range_to"),
-        |ws, args: SelectRangeToArgs| ws.select_range_to(args.index, args.additive),
+        |ws, args: SelectRangeToArgs| {
+            if args.deselect {
+                ws.deselect_range_to(args.index)
+            } else {
+                ws.select_range_to(args.index, args.additive)
+            }
+        },
     )?;
     registry.attach_handler::<SelectRangeMoveArgs, _>(
         CommandId::new("select.range_left"),

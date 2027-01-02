@@ -75,6 +75,9 @@ pub struct DesktopShellMenuRequest {
     pub dark_mode: bool,
     #[serde(default)]
     pub keyboard: bool,
+    /// Opened by holding the right button, which is still down.
+    #[serde(default)]
+    pub right_button_held: bool,
     /// Optional Quickthorn commands inserted at the top of the native popup (Explorer-default mode).
     #[serde(default)]
     pub quickthorn_items: Vec<QuickthornMenuEntry>,
@@ -254,6 +257,7 @@ pub async fn show_system_shell_menu(
         extended_verbs: request.extended_verbs,
         dark_mode: request.dark_mode,
         keyboard: request.keyboard,
+        right_button_held: request.right_button_held,
         quickthorn_items: request.quickthorn_items,
     };
 

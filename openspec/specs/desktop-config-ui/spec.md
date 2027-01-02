@@ -11,7 +11,7 @@ logic stays in core settings and keymap commands.
 ### Requirement: A Config UI overlay presents settings in named sections
 
 The desktop shell SHALL provide a modal Config UI overlay presenting the user-configurable
-surface in named sections — appearance, file colours, keymap, tools, version control, and general behavior. It SHALL follow the
+surface in named sections — appearance, file colours, keymap, tools, version control, general behavior, and Total Commander compatibility. It SHALL follow the
 shell's established overlay contract: a native modal dialog, dismissable by the same path every
 other overlay uses, and it SHALL suppress workspace chords while open so a keystroke aimed at the
 dialog cannot also drive the panes.
@@ -37,6 +37,17 @@ dialog cannot also drive the panes.
 
 - **WHEN** the Config UI is open
 - **THEN** a File colours section is listed and selecting it shows the rule list without closing the overlay
+
+### Requirement: The Total Commander section gathers compatibility switches
+Settings SHALL provide a Total Commander section with one switch per behavior that differs from Total Commander's defaults: `ui.right_click_selects`, `keymap.preset` (`vanilla-tc`), `keymap.quick_search` (`command_line`), `ui.keep_marks`, `ui.confirm_drop`, `ui.rename_selects_extension`, `tools.open_created_file_in_editor`, `ui.exact_sizes` and `ui.folder_brackets`. On SHALL mean Total Commander's default. A saved switch SHALL apply to both panes at once. **Turn all on** and **Reset to default** SHALL each save in one write, and a reset SHALL leave a setting alone when its switch is already off. A refused write SHALL leave the stored value shown, with the reason.
+
+#### Scenario: Everything at once
+- **WHEN** the user chooses Turn all on
+- **THEN** one update stores every Total Commander value and every switch shows on
+
+#### Scenario: Reset keeps another typing choice
+- **WHEN** `keymap.quick_search` is `off` and the user chooses Reset to default
+- **THEN** `keymap.quick_search` stays `off`
 
 ### Requirement: The theme is selectable from the desktop window
 
@@ -615,6 +626,17 @@ Appearance SHALL offer the six named accents and a custom color as one keyboard-
 #### Scenario: Invalid code
 - **WHEN** a user enters `#12`
 - **THEN** an example of a valid code is shown and the previous accent stays in use
+
+### Requirement: Date and time formats are chosen in Appearance
+Appearance SHALL offer **Date format** with Standard, European, British, US, ISO and Custom, each named format with an example, and **Time format** with a 24-hour and a 12-hour choice. Custom SHALL show Order, Separator and Year controls that start from the format in use, and a live example. Every choice SHALL save at once and apply to open panes without a restart. A refused write SHALL return the controls to the stored value and show the reason.
+
+#### Scenario: Custom starts from the current format
+- **WHEN** the date format is US and the user chooses Custom
+- **THEN** the controls show month-day-year, slash and four digits, and nothing is written until one of them changes
+
+#### Scenario: A refused save
+- **WHEN** saving a date format fails
+- **THEN** the control shows the stored format again with the reason
 
 ### Requirement: Style and device-dark choices
 Appearance SHALL offer Style as Standard or Modern above the theme choices with one sentence explaining the effect. When System is the stored theme, it SHALL also offer which theme to use when the device is dark: Dark or Night Quickthorn for Standard, Carbon or Harbor for Modern. The light theme SHALL be Daylight for Standard and Porcelain for Modern. The toolbar SHALL use the same names. Both SHALL apply immediately, work with the keyboard, offer a reset to default and be found by Settings search under plain words including brightness, glare, contrast and night.

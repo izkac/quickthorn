@@ -12,6 +12,7 @@ import { formatBytes } from "../panel/format";
 import { Glyph } from "./Glyph";
 import { toolLabel } from "./managedSettings";
 import "./managed-folders.css";
+import { formatDateTime } from "../dateTimeFormat";
 
 const PAGE_SIZE = 25;
 const POLL_MS = 150;
@@ -44,7 +45,7 @@ function age(seconds: number | null | undefined): string | undefined {
 
 function dateTime(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : formatDateTime(date);
 }
 
 function folderName(path: string) {

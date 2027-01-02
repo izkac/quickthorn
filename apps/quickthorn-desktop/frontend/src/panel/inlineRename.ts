@@ -27,6 +27,7 @@
  * a second press, or an IME commit.
  */
 import type { ApiErrorKind, PaneSide } from "../generated/api";
+import { tcCompat } from "../tcCompat";
 import { fileNameParts } from "./fileNameParts";
 
 /**
@@ -136,8 +137,8 @@ export interface InlineRenameKey {
  * the audit's rules live in exactly one place.
  */
 export function initialSelection(row: Pick<RenameTarget, "name" | "is_dir">): RenameSelection {
-  const { stem } = fileNameParts(row);
-  return { start: 0, end: stem.length, anchor: 0 };
+  const end = tcCompat().rename_selects_extension ? row.name.length : fileNameParts(row).stem.length;
+  return { start: 0, end, anchor: 0 };
 }
 
 /** Open an editor on `identity`, prefilled and stem-selected. */

@@ -47,12 +47,23 @@ export function PerformanceSettingsSection() {
   }
 
   return <>
+    <h3 class="settings-overlay__panel-title">Performance</h3>
+    <p class="settings-overlay__panel-copy">How files are written and drives are scanned.</p>
     <div class="appearance-choice settings-row">
       <div class="appearance-choice__copy">
         <label class="appearance-choice__label" for="performance-write-mode">{PERFORMANCE_WRITE_MODE_LABEL}</label>
         <p class="appearance-choice__help" id="performance-write-mode-help">{PERFORMANCE_WRITE_MODE_HELP}</p>
       </div>
       <div class="settings-row__control">
+        <button
+          type="button"
+          class="shell-overlay__btn settings-reset-btn"
+          disabled={!writeMode() || writeMode() === DEFAULT_WRITE_MODE || busy()}
+          aria-label="Reset write mode to default"
+          onClick={() => void save({ write_mode: DEFAULT_WRITE_MODE })}
+        >
+          Reset to default
+        </button>
         <select
           id="performance-write-mode"
           class="find-overlay__select"
@@ -71,15 +82,6 @@ export function PerformanceSettingsSection() {
           <option value="safe" selected={(writeMode() ?? DEFAULT_WRITE_MODE) === "safe"}>Safe (default)</option>
           <option value="fast" selected={writeMode() === "fast"}>Fast (direct new files)</option>
         </select>
-        <button
-          type="button"
-          class="shell-overlay__btn settings-reset-btn"
-          disabled={!writeMode() || writeMode() === DEFAULT_WRITE_MODE || busy()}
-          aria-label="Reset write mode to default"
-          onClick={() => void save({ write_mode: DEFAULT_WRITE_MODE })}
-        >
-          Reset to default
-        </button>
       </div>
     </div>
     <div class="appearance-choice settings-row">
@@ -88,8 +90,18 @@ export function PerformanceSettingsSection() {
         <p class="appearance-choice__help" id="performance-ntfs-mft-scan-help">{PERFORMANCE_NTFS_MFT_HELP}</p>
       </div>
       <div class="settings-row__control">
+        <button
+          type="button"
+          class="shell-overlay__btn settings-reset-btn"
+          disabled={ntfsMftScan() === undefined || ntfsMftScan() === DEFAULT_NTFS_MFT_SCAN || busy()}
+          aria-label="Reset NTFS volume scan to default"
+          onClick={() => void save({ ntfs_mft_scan: DEFAULT_NTFS_MFT_SCAN })}
+        >
+          Reset to default
+        </button>
         <input
           id="performance-ntfs-mft-scan"
+          class="settings-switch"
           type="checkbox"
           data-setting-id={ntfsMftScan() !== undefined ? "performance.ntfs_mft_scan" : undefined}
           aria-describedby="performance-ntfs-mft-scan-help"
@@ -102,15 +114,6 @@ export function PerformanceSettingsSection() {
             void save({ ntfs_mft_scan: next });
           }}
         />
-        <button
-          type="button"
-          class="shell-overlay__btn settings-reset-btn"
-          disabled={ntfsMftScan() === undefined || ntfsMftScan() === DEFAULT_NTFS_MFT_SCAN || busy()}
-          aria-label="Reset NTFS volume scan to default"
-          onClick={() => void save({ ntfs_mft_scan: DEFAULT_NTFS_MFT_SCAN })}
-        >
-          Reset to default
-        </button>
       </div>
     </div>
     <Show when={error()}><p class="shell-overlay__error" role="alert">{error()}</p></Show>

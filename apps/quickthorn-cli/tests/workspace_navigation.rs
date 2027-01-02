@@ -581,6 +581,7 @@ fn filename_quick_search_settings_round_trip_through_the_real_cli() {
         ("typing", quickthorn_api::QuickSearchMode::Typing),
         ("ctrl_alt", quickthorn_api::QuickSearchMode::CtrlAlt),
         ("off", quickthorn_api::QuickSearchMode::Off),
+        ("command_line", quickthorn_api::QuickSearchMode::CommandLine),
     ] {
         let result = quickthorn_cli()
             .args(["settings", "--store"])
