@@ -10,8 +10,8 @@
 
 ## 3. Platform and workspace
 
-- [ ] 3.1 Implement Windows `Trash::has_no_trash` as a pure classification (UNC, verbatim UNC, `DRIVE_REMOTE` letter → true; local letters → false) over an injected drive-type lookup, wired to `GetDriveTypeW` under `cfg(windows)` in `quickthorn-platform`; verify with a table test that runs on every host.
-- [ ] 3.2 Make `file.delete_permanent` and the no-trash part of a confirmed `file.trash` submit `ReadOnlyPolicy::Ask`, and dispatch `Command::ResolveReadOnly` in core; verify with core tests: a confirmed permanent delete over a read-only FakeVfs file parks on the read-only question, and `file.trash` over a folder and a file the fake trash reports as no-trash is refused with `TrashPermanentFallback` for both and then submits a delete job.
+- [x] 3.1 Implement Windows `Trash::has_no_trash` as a pure classification (UNC, verbatim UNC, `DRIVE_REMOTE` letter → true; local letters → false) over an injected drive-type lookup, wired to `GetDriveTypeW` under `cfg(windows)` in `quickthorn-platform`; verify with a table test that runs on every host.
+- [x] 3.2 Make `file.delete_permanent` and the no-trash part of a confirmed `file.trash` submit `ReadOnlyPolicy::Ask`, and dispatch `Command::ResolveReadOnly` in core; verify with core tests: a confirmed permanent delete over a read-only FakeVfs file parks on the read-only question, and `file.trash` over a folder and a file the fake trash reports as no-trash is refused with `TrashPermanentFallback` for both and then submits a delete job.
 
 ## 4. CLI
 

@@ -337,7 +337,7 @@ fn delete_permanent(
             recursive: true,
         },
     };
-    ws.submit_job(request)
+    ws.submit_delete_job(request)
 }
 
 /// [`quickthorn_platform::trash::Trash::has_no_trash`], asked once per folder:
@@ -477,19 +477,17 @@ fn delete_to_trash(
     // its own delete job.
     let (to_trash, to_delete) = match targets {
         ChosenTargets::Children { parent, names } => {
-            let request = if provider
+            if provider
                 .to_os_path(&parent)
                 .is_ok_and(|folder| no_trash.is(&folder))
             {
-                quickthorn_ops::JobRequest::DeleteChildren {
+                return ws.submit_delete_job(quickthorn_ops::JobRequest::DeleteChildren {
                     parent,
                     names,
                     recursive: true,
-                }
-            } else {
-                quickthorn_ops::JobRequest::TrashChildren { parent, names }
-            };
-            return ws.submit_job(request);
+                });
+            }
+            return ws.submit_job(quickthorn_ops::JobRequest::TrashChildren { parent, names });
         }
         ChosenTargets::Paths(paths) => paths.into_iter().partition::<Vec<_>, _>(|path| {
             !provider
@@ -501,7 +499,7 @@ fn delete_to_trash(
         ws.submit_job(quickthorn_ops::JobRequest::Trash { targets: to_trash })?;
     }
     if !to_delete.is_empty() {
-        ws.submit_job(quickthorn_ops::JobRequest::Delete {
+        ws.submit_delete_job(quickthorn_ops::JobRequest::Delete {
             targets: to_delete,
             recursive: true,
         })?;
@@ -2722,6 +2720,27 @@ impl Workspace {
         request: quickthorn_ops::JobRequest,
         conflict: quickthorn_ops::ConflictPolicy,
     ) -> Result<quickthorn_api::JobId> {
+        self.submit_spec_returning_id(request, conflict, quickthorn_api::ReadOnlyPolicy::default())
+    }
+
+    /// [`Self::submit_job`] for a keystroke permanent delete: it asks about
+    /// read-only items, because an interactive frontend can answer.
+    pub(crate) fn submit_delete_job(&mut self, request: quickthorn_ops::JobRequest) -> Result<()> {
+        self.submit_spec_returning_id(
+            request,
+            quickthorn_ops::ConflictPolicy::Ask,
+            quickthorn_api::ReadOnlyPolicy::Ask,
+        )
+        .map(|_| ())
+    }
+
+    /// What the submit helpers share: `request` under both policies.
+    fn submit_spec_returning_id(
+        &mut self,
+        request: quickthorn_ops::JobRequest,
+        conflict: quickthorn_ops::ConflictPolicy,
+        read_only: quickthorn_api::ReadOnlyPolicy,
+    ) -> Result<quickthorn_api::JobId> {
         self.refuse_git_revision_job(&request)?;
         // Capture the marks this request was built from BEFORE submitting, so
         // a refused submission leaves nothing behind and the capture reflects
@@ -2758,7 +2777,9 @@ impl Workspace {
         } else {
             quickthorn_ops::TransferOptions::default()
         };
-        let spec = quickthorn_ops::JobSpec::new(request, conflict).with_transfer_options(options);
+        let spec = quickthorn_ops::JobSpec::new(request, conflict)
+            .with_read_only_policy(read_only)
+            .with_transfer_options(options);
         let id = if deferred {
             let bulk_targets = Self::bulk_watch_targets(&spec.request);
             let id = engine
@@ -3314,6 +3335,10 @@ impl Workspace {
         .map(|_| ())
     }
 }
+
+#[cfg(test)]
+#[path = "delete_read_only_tests.rs"]
+mod delete_read_only_tests;
 
 #[cfg(test)]
 mod tests {

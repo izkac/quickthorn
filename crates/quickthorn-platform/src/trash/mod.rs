@@ -36,6 +36,8 @@ mod inventory;
 mod linux;
 mod macos;
 mod move_ops;
+#[cfg(any(windows, test))]
+mod no_trash;
 mod restore;
 #[cfg(windows)]
 #[path = "windows.rs"]
@@ -294,6 +296,13 @@ impl Trash for OsTrash {
     #[cfg(target_os = "linux")]
     fn has_no_trash(&self, folder: &Path) -> bool {
         crate::drives::is_on_gvfs_share(folder)
+    }
+
+    #[cfg(windows)]
+    fn has_no_trash(&self, folder: &Path) -> bool {
+        no_trash::windows_folder_has_no_trash(folder, |letter| {
+            crate::drives::windows_drive_type(&format!("{letter}:\\"))
+        })
     }
 
     fn move_many_to_trash(&self, paths: &[PathBuf]) -> Vec<Result<TrashMoveOutcome, TrashError>> {

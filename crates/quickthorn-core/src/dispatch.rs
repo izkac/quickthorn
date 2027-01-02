@@ -862,12 +862,14 @@ fn handle_command_core(
             } else {
                 None
             };
+            let read_only = read_only_policy(&submission);
             let request = to_job_request(submission)?;
             workspace.refuse_git_revision_job(&request)?;
             // Same capture seam as `Command::ImportFiles` above.
             let capture = workspace.plan_operation_capture(&request);
             let mut spec = quickthorn_ops::JobSpec::new(request, conflict)
                 .with_error_policy(error)
+                .with_read_only_policy(read_only)
                 .with_transfer_options(options);
             let engine = engine(workspace)?;
             let id = match pack {
@@ -962,7 +964,12 @@ fn handle_command_core(
                 .map_err(from_ops)?;
             Ok(None)
         }
-        Command::ResolveReadOnly { job, .. } => refuse_read_only_answer(workspace, job),
+        Command::ResolveReadOnly {
+            job,
+            decision,
+            apply_to_all,
+            expected_generation,
+        } => resolve_read_only(workspace, job, decision, apply_to_all, expected_generation),
         Command::ResumeJob { job } => {
             engine(workspace)?.resume(job).map_err(from_ops)?;
             Ok(None)
@@ -1337,19 +1344,30 @@ fn user_keymap_store(workspace: &Workspace) -> Result<&crate::UserKeymapStore> {
         .ok_or_else(|| CoreError::KeymapIo("no user keymap store configured".into()))
 }
 
-/// No job parks on a read-only question until the engine and core wire it
-/// (change `delete-read-only-and-share-trash`, unit 3), so there is never one
-/// to answer; refuse like a job parked on another question.
-fn refuse_read_only_answer(
+/// `Command::ResolveReadOnly`: answer the read-only question `job` is parked
+/// on. An unknown job is refused as [`CoreError::UnknownJob`]; the engine
+/// refuses an answer for a job not parked on one, or for an older question.
+fn resolve_read_only(
     workspace: &Workspace,
     job: quickthorn_api::JobId,
+    decision: quickthorn_api::ReadOnlyDecision,
+    apply_to_all: bool,
+    expected_generation: Option<u64>,
 ) -> Result<Option<QueryResult>> {
-    engine(workspace)?
-        .job(job)
-        .ok_or(CoreError::UnknownJob(job))?;
-    Err(from_ops(quickthorn_ops::OpsError::InvalidRequest {
-        message: format!("{job} has no read-only question"),
-    }))
+    let engine = engine(workspace)?;
+    engine.job(job).ok_or(CoreError::UnknownJob(job))?;
+    engine
+        .resolve_read_only(job, decision, apply_to_all, expected_generation)
+        .map_err(from_ops)?;
+    Ok(None)
+}
+
+/// The read-only policy `submission` states: only a delete has one.
+fn read_only_policy(submission: &JobSubmission) -> quickthorn_api::ReadOnlyPolicy {
+    match submission {
+        JobSubmission::Delete { read_only, .. } => *read_only,
+        _ => quickthorn_api::ReadOnlyPolicy::default(),
+    }
 }
 
 /// The queue a job command or query is answered from.
@@ -4796,22 +4814,13 @@ fn to_job_request(submission: JobSubmission) -> Result<quickthorn_ops::JobReques
         JobSubmission::TestArchive { sources } => Ok(JobRequest::TestArchive {
             sources: to_vpaths(&sources)?,
         }),
+        // The read-only policy travels on the spec: see `read_only_policy`.
         JobSubmission::Delete {
-            targets,
-            recursive,
-            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
+            targets, recursive, ..
         } => Ok(JobRequest::Delete {
             targets: to_vpaths(&targets)?,
             recursive,
         }),
-        // The engine cannot honour another policy yet (change
-        // `delete-read-only-and-share-trash`, units 2–3); running it as `Fail`
-        // would silently ignore what the caller asked for.
-        JobSubmission::Delete { read_only, .. } => {
-            Err(from_ops(quickthorn_ops::OpsError::InvalidRequest {
-                message: format!("read-only policy {read_only:?} is not supported yet"),
-            }))
-        }
         JobSubmission::CopyTo { source, target, .. } => Ok(JobRequest::CopyTo {
             source: VPath::parse(source.as_str())?,
             target: VPath::parse(target.as_str())?,
@@ -12339,72 +12348,146 @@ mod dispatch_tests {
         );
     }
 
-    /// Until the engine can park on a read-only item (change
-    /// `delete-read-only-and-share-trash`, unit 3), no job is ever waiting on
-    /// that question, so an answer is refused instead of reported as applied.
+    /// A read-only question answered through core: an answer for a job that
+    /// is not parked on one, or for an unknown job, is refused with a typed
+    /// error; so is one for an older question; the current answer resumes it.
     #[test]
-    fn read_only_answer_is_refused_while_no_job_can_ask_it() {
-        let vfs = FakeVfs::builder().dir("/a").build();
-        let mut ws = workspace(vfs, "/a", "/a");
-        let registry = build_registry().expect("registry must build");
-        let journal_dir = tempfile::tempdir().expect("journal directory");
-        let engine = quickthorn_ops::Engine::open_with_provider_identity(
-            ws.vfs_provider(),
-            quickthorn_ops::ProviderIdentity::new("fake:read-only-answer"),
-            quickthorn_ops::Journal::open(journal_dir.path().join("queue.jsonl"))
-                .expect("journal opens"),
-            ws.job_event_sink(),
-        )
-        .expect("engine opens");
-        let job = engine
+    fn read_only_delete_answer_resolves_a_parked_job_and_refuses_the_rest() {
+        let (mut ws, registry, _journal) = read_only_delete_workspace();
+        let mkdir = ws
+            .engine()
+            .expect("engine")
             .submit(quickthorn_ops::JobSpec::new(
                 quickthorn_ops::JobRequest::Mkdir { path: vp("/a/new") },
                 quickthorn_api::ConflictPolicy::Fail,
             ))
             .expect("job submits");
-        ws.attach_engine(Arc::new(engine));
-        let answer = |job| Command::ResolveReadOnly {
+        let answer = |job, expected_generation| Command::ResolveReadOnly {
             job,
             decision: quickthorn_api::ReadOnlyDecision::Delete,
             apply_to_all: false,
-            expected_generation: None,
+            expected_generation,
         };
 
-        let err = handle_command(&mut ws, &registry, answer(job))
+        let err = handle_command(&mut ws, &registry, answer(mkdir, None))
             .expect_err("a job with no read-only question cannot take an answer");
         assert_eq!(err.kind, ApiErrorKind::Ops);
         assert!(err.reason.contains("read-only"), "{}", err.reason);
-
-        let unknown = quickthorn_api::JobId::new(job.get() + 1);
-        let err = handle_command(&mut ws, &registry, answer(unknown))
+        let unknown = quickthorn_api::JobId::new(mkdir.get() + 100);
+        let err = handle_command(&mut ws, &registry, answer(unknown, None))
             .expect_err("an unknown job cannot take an answer");
         assert_eq!(err.kind, ApiErrorKind::UnknownJob);
+
+        let job = submit_read_only_delete(&mut ws, &registry, quickthorn_api::ReadOnlyPolicy::Ask);
+        let engine = ws.engine().expect("engine").clone();
+        assert_eq!(
+            engine.wait(job),
+            Some(quickthorn_api::JobState::AwaitingDecision)
+        );
+        let generation = engine.job(job).expect("job").generation;
+        let err = handle_command(&mut ws, &registry, answer(job, Some(generation + 1)))
+            .expect_err("an answer to another question is refused");
+        assert_eq!(err.kind, ApiErrorKind::Ops);
+        assert!(locked_exists(&ws));
+
+        handle_command(&mut ws, &registry, answer(job, Some(generation))).expect("answer");
+        assert_eq!(engine.wait(job), Some(quickthorn_api::JobState::Completed));
+        assert!(!locked_exists(&ws));
     }
 
-    /// A delete submitted with a read-only policy other than the default is
-    /// refused until the engine honours it, never silently run as `Fail`.
+    /// `JobSubmission::Delete` carries its read-only policy to the engine:
+    /// `Delete` removes the read-only file, `Skip` skips it, `Fail` fails it.
     #[test]
-    fn delete_submission_refuses_a_read_only_policy_it_cannot_honour() {
-        let delete = |read_only| JobSubmission::Delete {
-            targets: vec![quickthorn_api::VPathRepr::from("/locked.txt")],
-            recursive: false,
-            read_only,
-        };
-        let request = to_job_request(delete(quickthorn_api::ReadOnlyPolicy::Fail))
-            .expect("the default policy maps as before");
-        assert_eq!(request.verb(), "delete");
-
-        for policy in [
-            quickthorn_api::ReadOnlyPolicy::Ask,
-            quickthorn_api::ReadOnlyPolicy::Delete,
-            quickthorn_api::ReadOnlyPolicy::Skip,
+    fn read_only_delete_submission_carries_its_policy_to_the_engine() {
+        use quickthorn_api::{JobState, ReadOnlyPolicy};
+        // (policy, end state, removed, skipped, failed)
+        for (policy, end, removed, skipped, failed) in [
+            (ReadOnlyPolicy::Delete, JobState::Completed, true, 0, 0),
+            (
+                ReadOnlyPolicy::Skip,
+                JobState::CompletedWithErrors,
+                false,
+                1,
+                0,
+            ),
+            (
+                ReadOnlyPolicy::Fail,
+                JobState::CompletedWithErrors,
+                false,
+                0,
+                1,
+            ),
         ] {
-            let err = to_job_request(delete(policy)).expect_err("policy is not honoured yet");
+            let (mut ws, registry, _journal) = read_only_delete_workspace();
+            let job = submit_read_only_delete(&mut ws, &registry, policy);
+            let engine = ws.engine().expect("engine").clone();
+            assert_eq!(engine.wait(job), Some(end), "{policy:?}");
+            let summary = engine.job(job).expect("job");
             assert_eq!(
-                ApiError::from(err).kind,
-                ApiErrorKind::Ops,
-                "for {policy:?}"
+                (summary.skipped, summary.failure_count),
+                (skipped, failed),
+                "{policy:?}"
             );
+            assert_eq!(!locked_exists(&ws), removed, "{policy:?}");
+        }
+    }
+
+    fn locked_exists(ws: &Workspace) -> bool {
+        ws.vfs_provider().metadata(&vp("/a/locked.txt")).is_ok()
+    }
+
+    /// `/a/locked.txt`, read-only, on a FakeVfs that refuses read-only
+    /// deletes the way Windows does, under a journaled engine.
+    fn read_only_delete_workspace() -> (Workspace, Registry<Workspace>, tempfile::TempDir) {
+        use quickthorn_vfs::VfsProvider as _;
+        let vfs = FakeVfs::builder()
+            .dir("/a")
+            .file_with_content("/a/locked.txt", b"locked".to_vec())
+            .build()
+            .refusing_read_only_deletes();
+        vfs.set_attributes(
+            &vp("/a/locked.txt"),
+            &quickthorn_vfs::SetAttributesRequest {
+                read_only: Some(true),
+                ..Default::default()
+            },
+        )
+        .expect("set read-only");
+        let mut ws = workspace(vfs, "/a", "/a");
+        let journal_dir = tempfile::tempdir().expect("journal directory");
+        let engine = quickthorn_ops::Engine::open_with_provider_identity(
+            ws.vfs_provider(),
+            quickthorn_ops::ProviderIdentity::new("fake:read-only-delete"),
+            quickthorn_ops::Journal::open(journal_dir.path().join("queue.jsonl"))
+                .expect("journal opens"),
+            ws.job_event_sink(),
+        )
+        .expect("engine opens");
+        ws.attach_engine(Arc::new(engine));
+        (
+            ws,
+            build_registry().expect("registry must build"),
+            journal_dir,
+        )
+    }
+
+    fn submit_read_only_delete(
+        ws: &mut Workspace,
+        registry: &Registry<Workspace>,
+        read_only: quickthorn_api::ReadOnlyPolicy,
+    ) -> quickthorn_api::JobId {
+        let submit = Command::SubmitJob {
+            submission: JobSubmission::Delete {
+                targets: vec![quickthorn_api::VPathRepr::from("/a/locked.txt")],
+                recursive: false,
+                read_only,
+            },
+            conflict: quickthorn_api::ConflictPolicy::Fail,
+            error: quickthorn_api::ErrorPolicy::default(),
+        };
+        match handle_command(ws, registry, submit).expect("delete submits") {
+            Some(QueryResult::JobQueued(job)) => job,
+            other => panic!("expected a queued job, got {other:?}"),
         }
     }
 }

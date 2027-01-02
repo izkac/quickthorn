@@ -1426,7 +1426,7 @@ fn windows_smb_identity(root: &str) -> Option<SmbIdentity> {
 }
 
 #[cfg(windows)]
-fn windows_drive_type(root: &str) -> u32 {
+pub(crate) fn windows_drive_type(root: &str) -> u32 {
     use std::os::windows::ffi::OsStrExt;
     let wide: Vec<u16> = std::ffi::OsStr::new(root)
         .encode_wide()
