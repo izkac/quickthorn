@@ -650,6 +650,7 @@ fn history_action_d_on_a_job_without_a_destination_says_so() {
         JobSubmission::Delete {
             targets: vec![logical(&root.path().join("gone.txt"))],
             recursive: false,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         },
         ConflictPolicy::Fail,
     );

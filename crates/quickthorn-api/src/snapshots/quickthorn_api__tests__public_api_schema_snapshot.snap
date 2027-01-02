@@ -6591,6 +6591,45 @@ expression: rendered
           "additionalProperties": false
         },
         {
+          "description": "Answer the read-only question a permanent delete is parked on. An omitted `apply_to_all` answers this item only; `expected_generation` means what it means for [`Command::ResolveConflict`].",
+          "type": "object",
+          "required": [
+            "ResolveReadOnly"
+          ],
+          "properties": {
+            "ResolveReadOnly": {
+              "type": "object",
+              "required": [
+                "decision",
+                "job"
+              ],
+              "properties": {
+                "apply_to_all": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "decision": {
+                  "$ref": "#/definitions/ReadOnlyDecision"
+                },
+                "expected_generation": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint64",
+                  "minimum": 0.0
+                },
+                "job": {
+                  "type": "integer",
+                  "format": "uint64",
+                  "minimum": 0.0
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
           "description": "Record that this session has seen `job`'s terminal issues as of `version` — the failure count the caller actually displayed (`design.md` decision 4: \"Viewing Issues sends acknowledgement for the version actually displayed\").\n\nAcknowledging a version the job has not reached yet, or one it has long since passed, is never an error — it just does or does not clear the unreviewed flag. Never erases failures, history or a conflict (frontend-api spec: \"Acknowledgement SHALL name the observed issue version and SHALL NOT erase newer issues, failures or history\"). An unknown job is refused with [`ApiErrorKind::UnknownJob`].",
           "type": "object",
           "required": [
@@ -23585,6 +23624,14 @@ expression: rendered
                 "targets"
               ],
               "properties": {
+                "read_only": {
+                  "description": "Omitted means [`ReadOnlyPolicy::Fail`].",
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/ReadOnlyPolicy"
+                    }
+                  ]
+                },
                 "recursive": {
                   "type": "boolean"
                 },
@@ -28464,6 +28511,18 @@ expression: rendered
           "properties": {
             "ArchivePassword": {
               "$ref": "#/definitions/ArchivePasswordQuestion"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "ReadOnly"
+          ],
+          "properties": {
+            "ReadOnly": {
+              "$ref": "#/definitions/ReadOnlyQuestion"
             }
           },
           "additionalProperties": false
@@ -34954,6 +35013,94 @@ expression: rendered
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "ReadOnlyDecision": {
+      "description": "Answer to a read-only item met by a permanent delete.",
+      "oneOf": [
+        {
+          "description": "Clear the read-only flag and delete the item.",
+          "type": "string",
+          "enum": [
+            "Delete"
+          ]
+        },
+        {
+          "description": "Leave the item in place.",
+          "type": "string",
+          "enum": [
+            "Skip"
+          ]
+        }
+      ]
+    },
+    "ReadOnlyDecisions": {
+      "description": "Supported answers to the current read-only item.",
+      "type": "object",
+      "required": [
+        "delete",
+        "skip"
+      ],
+      "properties": {
+        "delete": {
+          "$ref": "#/definitions/DecisionAvailability"
+        },
+        "skip": {
+          "$ref": "#/definitions/DecisionAvailability"
+        }
+      }
+    },
+    "ReadOnlyPolicy": {
+      "description": "What a permanent delete does with a read-only item. Independent of [`ErrorPolicy`], the way [`ConflictPolicy`] is.",
+      "oneOf": [
+        {
+          "description": "Park the job and wait for a [`Command::ResolveReadOnly`] answer.",
+          "type": "string",
+          "enum": [
+            "Ask"
+          ]
+        },
+        {
+          "description": "Clear the read-only flag and delete the item.",
+          "type": "string",
+          "enum": [
+            "Delete"
+          ]
+        },
+        {
+          "description": "Leave the item in place and carry on.",
+          "type": "string",
+          "enum": [
+            "Skip"
+          ]
+        },
+        {
+          "description": "Record the item as failed, as before read-only handling existed.",
+          "type": "string",
+          "enum": [
+            "Fail"
+          ]
+        }
+      ]
+    },
+    "ReadOnlyQuestion": {
+      "description": "A permanent delete parked on a read-only item: which item, whether it is a folder, and which answers apply.",
+      "type": "object",
+      "required": [
+        "decisions",
+        "is_dir",
+        "path"
+      ],
+      "properties": {
+        "decisions": {
+          "$ref": "#/definitions/ReadOnlyDecisions"
+        },
+        "is_dir": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
         }
       }
     },

@@ -541,6 +541,7 @@ fn a_same_name_replacement_is_not_restored_but_a_surviving_sibling_still_is() {
         JobSubmission::Delete {
             targets: vec![rp(&source("a.txt"))],
             recursive: false,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         },
         ConflictPolicy::Fail,
     );
@@ -679,6 +680,7 @@ fn a_same_name_replacement_with_identical_metadata_is_not_restored() {
         JobSubmission::Delete {
             targets: vec![rp(&source("a.txt"))],
             recursive: false,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         },
         ConflictPolicy::Fail,
     );

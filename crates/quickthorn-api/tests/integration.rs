@@ -31,6 +31,7 @@ mod parent_entry_wire;
 mod phase5_contract;
 mod provider_kind;
 mod quick_access_contract;
+mod read_only_delete_contract;
 mod redo_contract;
 mod selection_summary;
 mod smb_connection_info_contract;

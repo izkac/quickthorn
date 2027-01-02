@@ -1288,6 +1288,17 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         expected_generation: Option<u64>,
     },
+    /// Answer the read-only question a permanent delete is parked on. An
+    /// omitted `apply_to_all` answers this item only; `expected_generation`
+    /// means what it means for [`Command::ResolveConflict`].
+    ResolveReadOnly {
+        job: JobId,
+        decision: ReadOnlyDecision,
+        #[serde(default)]
+        apply_to_all: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expected_generation: Option<u64>,
+    },
     /// Record that this session has seen `job`'s terminal issues as of
     /// `version` — the failure count the caller actually displayed
     /// (`design.md` decision 4: "Viewing Issues sends acknowledgement for
@@ -7699,6 +7710,15 @@ pub enum FailureDecision {
     Abort,
 }
 
+/// Answer to a read-only item met by a permanent delete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ReadOnlyDecision {
+    /// Clear the read-only flag and delete the item.
+    Delete,
+    /// Leave the item in place.
+    Skip,
+}
+
 /// Whether an answer is meaningful for this exact parked item. Available
 /// does not promise storage success; the worker still checks at write time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -7730,6 +7750,22 @@ pub struct FailureDecisions {
     pub skip: DecisionAvailability,
     pub skip_all: DecisionAvailability,
     pub abort: DecisionAvailability,
+}
+
+/// Supported answers to the current read-only item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReadOnlyDecisions {
+    pub delete: DecisionAvailability,
+    pub skip: DecisionAvailability,
+}
+
+/// A permanent delete parked on a read-only item: which item, whether it is a
+/// folder, and which answers apply.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReadOnlyQuestion {
+    pub path: VPathRepr,
+    pub is_dir: bool,
+    pub decisions: ReadOnlyDecisions,
 }
 
 /// Password accepted from the transport and redacted in Debug output.
@@ -7862,6 +7898,7 @@ pub enum ParkedDecisions {
     Collision(ConflictDecisions),
     Failure(FailureDecisions),
     ArchivePassword(ArchivePasswordQuestion),
+    ReadOnly(ReadOnlyQuestion),
 }
 
 /// Resolve one parked collision with a caller-supplied destination name.
@@ -7928,6 +7965,27 @@ pub enum ErrorPolicy {
     Stop,
     /// Wait for a caller decision on a non-conflict failure.
     Ask,
+}
+
+/// What a permanent delete does with a read-only item. Independent of
+/// [`ErrorPolicy`], the way [`ConflictPolicy`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+pub enum ReadOnlyPolicy {
+    /// Park the job and wait for a [`Command::ResolveReadOnly`] answer.
+    Ask,
+    /// Clear the read-only flag and delete the item.
+    Delete,
+    /// Leave the item in place and carry on.
+    Skip,
+    /// Record the item as failed, as before read-only handling existed.
+    #[default]
+    Fail,
+}
+
+impl ReadOnlyPolicy {
+    fn is_fail(&self) -> bool {
+        *self == Self::Fail
+    }
 }
 
 /// Where a job is in its life.
@@ -8146,6 +8204,9 @@ pub enum JobSubmission {
     Delete {
         targets: Vec<VPathRepr>,
         recursive: bool,
+        /// Omitted means [`ReadOnlyPolicy::Fail`].
+        #[serde(default, skip_serializing_if = "ReadOnlyPolicy::is_fail")]
+        read_only: ReadOnlyPolicy,
     },
     Trash {
         targets: Vec<VPathRepr>,

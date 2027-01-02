@@ -1,7 +1,6 @@
 ## 1. API contract
 
-- [ ] 1.1 Add `ReadOnlyPolicy { Ask, Delete, Skip, Fail }` (default Fail, omitted when default) to permanent-delete job submissions, the read-only question to `ParkedDecisions` (item path, file or folder, delete/skip availability), and `Command::ResolveReadOnly { job, decision: Delete|Skip, apply_to_all (default false), expected_generation }` in `quickthorn-api`; verify with serde round-trip tests including "omitted apply_to_all means this item" and "omitted policy means Fail".
-- [ ] 1.2 Regenerate the API insta snapshots and the desktop's generated TypeScript bindings; verify `cargo test -p quickthorn-api` passes and the workspace compiles with every exhaustive `ParkedDecisions`/command match in core, CLI, TUI and desktop handling the new members (no wildcard arms added).
+- [x] 1.1 Add `ReadOnlyPolicy { Ask, Delete, Skip, Fail }` (default Fail, omitted when default) to permanent-delete job submissions, the read-only question to `ParkedDecisions` (item path, file or folder, delete/skip availability), and `Command::ResolveReadOnly { job, decision: Delete|Skip, apply_to_all (default false), expected_generation }` in `quickthorn-api`; verify with serde round-trip tests including "omitted apply_to_all means this item" and "omitted policy means Fail"; then regenerate the API insta snapshots and the desktop's generated TypeScript bindings, and verify `cargo test -p quickthorn-api` passes and the workspace compiles with every exhaustive `ParkedDecisions`/command match in core, CLI, TUI and desktop handling the new members (no wildcard arms added).
 
 ## 2. Engine
 

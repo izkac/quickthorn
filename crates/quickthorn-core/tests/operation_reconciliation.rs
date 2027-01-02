@@ -404,6 +404,7 @@ impl Wire {
             JobSubmission::Delete {
                 targets: names.iter().map(|name| rp(&source(name))).collect(),
                 recursive: false,
+                read_only: quickthorn_api::ReadOnlyPolicy::Fail,
             },
             ConflictPolicy::Fail,
         )
@@ -1139,6 +1140,7 @@ fn a_completed_delete_clears_the_mark_of_the_entry_it_removed() {
         JobSubmission::Delete {
             targets: removed.iter().map(|name| rp(&source(name))).collect(),
             recursive: false,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         },
         ConflictPolicy::Fail,
     );
@@ -1817,6 +1819,7 @@ fn emptying_a_root_without_a_parent_row_leaves_no_cursor_and_keeps_the_pane_focu
         JobSubmission::Delete {
             targets: vec![rp("/only.txt")],
             recursive: false,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         },
         ConflictPolicy::Fail,
     );

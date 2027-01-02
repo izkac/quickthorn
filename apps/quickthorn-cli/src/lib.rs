@@ -13132,6 +13132,7 @@ impl QueueSession {
         let submission = JobSubmission::Delete {
             targets: vec![wire_path(path)?],
             recursive,
+            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
         };
         self.run(submission, ConflictPolicy::Fail, wait)
             .map_err(|err| {
