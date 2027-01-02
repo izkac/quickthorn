@@ -23,6 +23,8 @@
 //! mouse_back_button = "previous" # previous | parent
 //! right_click_selects = false   # right-click marks files, holding it opens the menu
 //! exact_sizes = false          # show file sizes in bytes instead of KB/MB/GB
+//! date_format = "standard"     # standard, or a pattern such as "DD.MM.YYYY"
+//! time_format = "24h"          # 24h | 12h
 //! folder_brackets = false      # show [folder] names in square brackets
 //! confirm_drop = false         # ask before a drag and drop copies or moves
 //! keep_marks = false           # Escape and clicks on empty space keep marks
@@ -498,6 +500,47 @@ pub fn parse_accent(raw: &str) -> Result<String, SettingsError> {
     })
 }
 
+/// The date format that keeps each frontend's own look.
+pub const DATE_FORMAT_STANDARD: &str = "standard";
+
+/// Parse a date format: `standard`, or day, month and year in a usual order
+/// with one separator, which comes back in capitals (`DD.MM.YYYY`).
+pub fn parse_date_format(raw: &str) -> Result<String, SettingsError> {
+    if raw.eq_ignore_ascii_case(DATE_FORMAT_STANDARD) {
+        return Ok(DATE_FORMAT_STANDARD.to_owned());
+    }
+    let pattern = raw.to_ascii_uppercase();
+    let known = ['.', '/', '-'].into_iter().any(|separator| {
+        matches!(
+            pattern.split(separator).collect::<Vec<_>>()[..],
+            ["DD", "MM", "YYYY" | "YY"] | ["MM", "DD", "YYYY" | "YY"] | ["YYYY" | "YY", "MM", "DD"]
+        )
+    });
+    if known {
+        return Ok(pattern);
+    }
+    Err(SettingsError::InvalidChoice {
+        key: "ui.date_format".to_owned(),
+        value: raw.to_owned(),
+        expected: "standard or a pattern like DD.MM.YYYY, MM/DD/YYYY or YYYY-MM-DD".to_owned(),
+    })
+}
+
+/// Parse the clock used for times of day.
+pub fn parse_time_format(raw: &str) -> Result<quickthorn_api::TimeFormat, SettingsError> {
+    use quickthorn_api::TimeFormat;
+
+    match raw {
+        "24h" => Ok(TimeFormat::Hours24),
+        "12h" => Ok(TimeFormat::Hours12),
+        other => Err(SettingsError::InvalidChoice {
+            key: "ui.time_format".to_owned(),
+            value: other.to_owned(),
+            expected: "24h | 12h".to_owned(),
+        }),
+    }
+}
+
 /// Parse the theme System uses on a dark device.
 pub fn parse_system_dark_theme(
     raw: &str,
@@ -702,6 +745,10 @@ pub struct UiSettings {
     pub right_click_selects: bool,
     /// Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).
     pub exact_sizes: bool,
+    /// `standard`, or a pattern such as `DD.MM.YYYY`.
+    pub date_format: String,
+    /// The clock used for times of day; default `24h`.
+    pub time_format: quickthorn_api::TimeFormat,
     /// Show folder names in square brackets (desktop panes only).
     pub folder_brackets: bool,
     /// Ask before dropped files are copied or moved (desktop panes only).
@@ -774,6 +821,8 @@ impl Default for UiSettings {
             mouse_back_button: quickthorn_api::MouseBackButton::Previous,
             right_click_selects: false,
             exact_sizes: false,
+            date_format: DATE_FORMAT_STANDARD.to_owned(),
+            time_format: Default::default(),
             folder_brackets: false,
             confirm_drop: false,
             keep_marks: false,
@@ -1664,6 +1713,7 @@ impl SettingsStore {
             &settings.ui.icon_pack,
         )?;
         parse_accent(&settings.ui.accent)?;
+        parse_date_format(&settings.ui.date_format)?;
         settings.history.retention_policy()?;
         settings.ops.undo_limits()?;
         validate_transfer_speed_limit(settings.transfer.speed_limit)?;
@@ -1711,6 +1761,8 @@ impl SettingsStore {
                 mouse_back_button: settings.ui.mouse_back_button.as_str(),
                 right_click_selects: settings.ui.right_click_selects,
                 exact_sizes: settings.ui.exact_sizes,
+                date_format: &settings.ui.date_format,
+                time_format: settings.ui.time_format.as_str(),
                 folder_brackets: settings.ui.folder_brackets,
                 confirm_drop: settings.ui.confirm_drop,
                 keep_marks: settings.ui.keep_marks,
@@ -1920,6 +1972,10 @@ struct RawUiSettings {
     mouse_back_button: Option<toml::Value>,
     right_click_selects: Option<bool>,
     exact_sizes: Option<bool>,
+    #[serde(default)]
+    date_format: Option<toml::Value>,
+    #[serde(default)]
+    time_format: Option<toml::Value>,
     folder_brackets: Option<bool>,
     confirm_drop: Option<bool>,
     keep_marks: Option<bool>,
@@ -2139,6 +2195,8 @@ struct RawUiSettingsOut<'a> {
     mouse_back_button: &'a str,
     right_click_selects: bool,
     exact_sizes: bool,
+    date_format: &'a str,
+    time_format: &'a str,
     folder_brackets: bool,
     confirm_drop: bool,
     keep_marks: bool,
@@ -2479,6 +2537,10 @@ fn parse_settings_toml(path: &Path, source: &str) -> Result<Settings, SettingsEr
         parse_ui_value(doc.ui.background.as_ref(), parse_background)?.unwrap_or_default();
     let accent = parse_ui_value(doc.ui.accent.as_ref(), parse_accent)?
         .unwrap_or_else(|| ACCENT_PRESETS[0].to_owned());
+    let date_format = parse_ui_value(doc.ui.date_format.as_ref(), parse_date_format)?
+        .unwrap_or_else(|| DATE_FORMAT_STANDARD.to_owned());
+    let time_format =
+        parse_ui_value(doc.ui.time_format.as_ref(), parse_time_format)?.unwrap_or_default();
     let system_dark_theme =
         parse_ui_value(doc.ui.system_dark_theme.as_ref(), parse_system_dark_theme)?
             .unwrap_or_default();
@@ -2580,6 +2642,8 @@ fn parse_settings_toml(path: &Path, source: &str) -> Result<Settings, SettingsEr
             mouse_back_button,
             right_click_selects: doc.ui.right_click_selects.unwrap_or(false),
             exact_sizes: doc.ui.exact_sizes.unwrap_or(false),
+            date_format,
+            time_format,
             folder_brackets: doc.ui.folder_brackets.unwrap_or(false),
             confirm_drop: doc.ui.confirm_drop.unwrap_or(false),
             keep_marks: doc.ui.keep_marks.unwrap_or(false),
@@ -3303,6 +3367,46 @@ mod tests {
             std::fs::read_to_string(store.path()).expect("file unchanged"),
             before
         );
+    }
+
+    #[test]
+    fn date_and_time_formats_default_validate_and_round_trip() {
+        let (_dir, store) = store_with("version = 1\n[ui]\ntheme = \"dark\"\n");
+        let mut settings = store.load().expect("absent keys");
+        assert_eq!(settings.ui.date_format, "standard");
+        assert_eq!(settings.ui.time_format.as_str(), "24h");
+
+        for (raw, stored) in [
+            ("Standard", "standard"),
+            ("dd.mm.yyyy", "DD.MM.YYYY"),
+            ("MM/DD/YY", "MM/DD/YY"),
+            ("YYYY-MM-DD", "YYYY-MM-DD"),
+            ("YY.MM.DD", "YY.MM.DD"),
+        ] {
+            settings.ui.date_format = parse_date_format(raw).expect(raw);
+            settings.ui.time_format = quickthorn_api::TimeFormat::Hours12;
+            store.save(&settings).expect("save");
+            let loaded = store.load().expect("load").ui;
+            assert_eq!(loaded.date_format, stored);
+            assert_eq!(loaded.time_format.as_str(), "12h");
+        }
+        for raw in [
+            "",
+            "DD",
+            "DD.MM/YYYY",
+            "YYYY.DD.MM",
+            "DD.DD.YYYY",
+            "DD.MM.YYYY HH",
+            "MM.YYYY",
+            "iso",
+        ] {
+            assert!(parse_date_format(raw).is_err(), "{raw:?}");
+        }
+        for doc in ["date_format = \"soon\"", "time_format = 24"] {
+            let (_dir, store) = store_with(&format!("version = 1\n[ui]\n{doc}\n"));
+            let error = store.load().expect_err(doc).to_string();
+            assert!(error.contains(doc.split(' ').next().unwrap()), "{error}");
+        }
     }
 
     #[test]
@@ -4410,6 +4514,8 @@ mod tests {
                 mouse_back_button: quickthorn_api::MouseBackButton::Parent,
                 right_click_selects: true,
                 exact_sizes: true,
+                date_format: "MM/DD/YY".to_owned(),
+                time_format: quickthorn_api::TimeFormat::Hours12,
                 folder_brackets: true,
                 confirm_drop: true,
                 keep_marks: true,

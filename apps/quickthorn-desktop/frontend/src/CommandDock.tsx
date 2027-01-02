@@ -5,6 +5,7 @@ import { runStatus, type CommandDockRuns } from "./commandDockRuns";
 import { chordFromEvent, type KeyEventLike } from "./keys/chord";
 import { isTextEntryKey } from "./keys/textInput";
 import type { CommandInfo } from "./generated/api";
+import { formatDateTime } from "./dateTimeFormat";
 
 function age(timestamp: number): string {
   const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
@@ -28,8 +29,6 @@ export function isCommandDockChord(event: KeyEventLike & { target?: unknown }, b
 export function commandDockBindings(commands: readonly Pick<CommandInfo, "id" | "bindings">[]): ReadonlySet<string> {
   return new Set(commands.filter(command => isDockEntry(command.id)).flatMap(command => command.bindings));
 }
-
-const runTime = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" });
 
 export function CommandDock(props: {
   dock: CommandDockState;
@@ -284,7 +283,7 @@ export function CommandDock(props: {
               <Show when={runs.runs().length > 1}>
                 <label>Run <select aria-label="Run" value={run().run} onChange={event => runs.setSelected(Number(event.currentTarget.value))}>
                   <Index each={runs.runs()}>{item => <option value={item().run} selected={item().run === run().run}>
-                    {runStatus(item())} · {runTime.format(item().started_at_unix_ms)} · #{item().run} · {item().line}
+                    {runStatus(item())} · {formatDateTime(new Date(item().started_at_unix_ms), { seconds: true })} · #{item().run} · {item().line}
                   </option>}</Index>
                 </select></label>
               </Show>

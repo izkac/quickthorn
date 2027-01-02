@@ -88,6 +88,8 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
 | `ui.background` | Style (`Standard` / `Modern`), shown above the theme tiles |
 | `ui.accent` | Accent color (`Brass` in Standard or `Theme color` in Modern / `Teal` / `Green` / `Violet` / `Pink` / `Graphite` / `Custom color`) |
 | `ui.system_dark_theme` | When your device is dark (desktop) / System dark theme (terminal) offers `Dark` / `Night Quickthorn` or `Carbon` / `Harbor` |
+| `ui.date_format` | Date format (`Standard` / `European` / `British` / `US` / `ISO` / `Custom` with Order, Separator and Year) |
+| `ui.time_format` | Time format (`24-hour` / `12-hour`) |
 | `ui.row_hover_color` | Row hover color (`Subtle` / `Teal` / `Green` / `Purple` / `Rose`) |
 | `vcs.quick_actions` | Quick VCS actions |
 | `ui.pinned_commands` | User commands (`Pin to toolbar` in Tools; max 32 command or `user:<id>` entries) |
@@ -116,6 +118,7 @@ hands-on pass. A hands-on audit is a separate follow-up.
 | Copy and move (2026-12-05) | **Verify copies** and **Speed limit for all transfers** in General, each with a one-line explanation. Search finds them by label, id and the synonyms check, bandwidth and throttle. Each has **Reset to default**. The range error states the limits and `off`. The palette offers **Toggle Verify Copies**. CLI `settings set transfer.*` supports `--json` and `--dry-run` | Match case for transfer filters is CLI-only (`--match-case`); the dialogs have no control for it |
 | Archives (2026-12-11) | Desktop exposes **Remember archive passwords** with memory-only help, **Reset to default**, and search by label, id, password, archive, zip and 7z. CLI supports JSON reads, validation and dry runs. | Terminal interaction tests cover changing retention. The native Windows desktop check exercised the password dialog. The Archives settings screen has component coverage. |
 | Total Commander (2027-01-02) | One switch per difference, where on is Total Commander's default. **Turn all on** and **Reset to default** save in one write. Search finds each by label, id and “total commander”. CLI supports JSON reads, validation and dry runs. | Three switches (shortcuts, typing, new file in editor) write settings that also have a control in Keymap or Tools. The terminal offers the shortcuts and typing choices in its own Settings; the rest concern the mouse or the desktop list. |
+| Date and time formats (2027-01-02) | Every choice shows an example and the sample listing follows it. **Reset to default** on each. Search finds them by label, id, clock, month or ISO. CLI supports JSON reads, validation and dry runs. | The terminal steps through the named formats; a custom order or separator is set in the desktop app or `quickthorn-cli`. |
 | General | Validation messages name the problem (rule 6) | Mixed topics in one section; review grouping in the hands-on audit |
 | CLI | `quickthorn-cli settings set` validates every field (rule 11); `settings show/set --json` and `set --dry-run` (rule 12) | — |
 

@@ -353,10 +353,8 @@ fn format_row(row: &SvnChangeRow, selected: bool) -> String {
 }
 
 fn check_time(checked_at: u64) -> String {
-    let hours = checked_at / 3_600 % 24;
-    let minutes = checked_at / 60 % 60;
-    let seconds = checked_at % 60;
-    format!("{hours:02}:{minutes:02}:{seconds:02} UTC")
+    let time = crate::presentation::time_of_day((checked_at % 86_400) as i64, true);
+    format!("{time} UTC")
 }
 
 fn server_status(state: &SvnServerCheckState) -> String {

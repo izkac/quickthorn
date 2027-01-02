@@ -27,7 +27,8 @@
  *
  * 3. Modified column (UX-23): at every column width the panel can give it
  *    (the narrow-pane 6rem and the default 8rem), the date form that shows
- *    must not ellipsise — a narrow cell switches to `06 Sep 13:22`.
+ *    must not ellipsise — a narrow cell switches to `06 Sep 13:22`. Also on a
+ *    12-hour clock, whose column is wider.
  *
  * Usage: `npm run check:text-fit`. Exits non-zero, naming each failing cell.
  */
@@ -125,8 +126,11 @@ try {
     }
   }
   // Same row, Modified track forced to each width the panel uses.
-  for (const track of ["6rem", "8rem"]) {
-    const fit = await page.evaluate((track) => {
+  for (const [track, clock] of [["6rem", ""], ["8rem", ""], ["8rem", " PM"], ["var(--col-modified)", " PM"]]) {
+    const fit = await page.evaluate(([track, clock]) => {
+      document.documentElement.toggleAttribute("data-time-12h", clock !== "");
+      document.querySelector(".row__modified-full").textContent = `09 Jul 2026 12:34${clock}`;
+      document.querySelector(".row__modified-short").textContent = `09 Jul 12:34${clock}`;
       document.documentElement.removeAttribute("data-density");
       const pane = document.querySelector(".panel");
       pane.style.setProperty("--panel-columns", `minmax(0, 1fr) 4rem 5rem ${track}`);
@@ -135,7 +139,8 @@ try {
       const result = { shown: shown.length, text: shown[0]?.textContent, clipped: cell.scrollWidth > cell.clientWidth };
       pane.style.removeProperty("--panel-columns");
       return result;
-    }, track);
+    }, [track, clock]);
+    if (track.startsWith("var") && !fit.text?.includes("2026")) failures.push(`12-hour column shows "${fit.text}", expected the full date`);
     if (fit.shown !== 1) failures.push(`Modified at ${track}: ${fit.shown} date forms shown, expected 1`);
     if (fit.clipped) failures.push(`Modified at ${track}: "${fit.text}" is clipped`);
   }

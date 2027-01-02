@@ -81,36 +81,18 @@ fn format_deleted_at(secs: Option<i64>) -> String {
     let Some(secs) = secs else {
         return "Unknown".into();
     };
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
-    let hour = secs_of_day / 3_600;
-    let minute = (secs_of_day % 3_600) / 60;
-    let (year, month, day) = civil_from_days(days);
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
-}
-
-/// Howard Hinnant's civil-from-days algorithm (days since 1970-01-01 UTC).
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = y + i64::from(m <= 2);
-    (year, m as u32, d as u32)
+    format!(
+        "{} {}",
+        presentation::modified(Some(secs)),
+        presentation::time_of_day(secs, false)
+    )
 }
 
 pub(super) fn format_deleted_at_compact(secs: Option<i64>) -> String {
     let Some(secs) = secs else {
         return "Unknown".into();
     };
-    let days = secs.div_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
-    format!("{year:04}-{month:02}-{day:02}")
+    presentation::modified(Some(secs))
 }
 
 fn format_trash_size(size_bytes: Option<u64>) -> String {
@@ -967,7 +949,7 @@ fn format_trash_columns_header(width: usize, sort: TrashSort) -> String {
         );
         return presentation::clip(&format!("   {name} {loc} {del} {sz}"), width.max(1), "");
     }
-    let deleted_w = 16usize;
+    let deleted_w = presentation::date_time_width();
     let size_w = 7usize;
     let prefix_w = 6usize; // "> [*] "
     let gaps = 3usize;
@@ -1054,7 +1036,7 @@ fn format_trash_row(row: &TrashRow, is_cursor: bool, width: usize) -> String {
     }
     let mark = if row.selected { "[*]" } else { "[ ]" };
     let deleted = format_deleted_at(row.deleted_at_secs);
-    let deleted_w = 16usize;
+    let deleted_w = presentation::date_time_width();
     let size_w = 7usize;
     let prefix_w = 6usize;
     let gaps = 3usize;

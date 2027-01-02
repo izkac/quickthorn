@@ -6,6 +6,7 @@
  */
 import type { Row, UsageEntry, UsageWindow } from "../generated/api";
 import { formatBytes, formatSize } from "./format";
+import { formatTime } from "../dateTimeFormat";
 
 export type UsageCellTone = "done" | "scanning" | "attention" | "muted";
 
@@ -180,9 +181,7 @@ export function formatUsageFooterView(
       if (Number.isNaN(date.getTime())) {
         parts.push("scanned");
       } else {
-        const hh = String(date.getHours()).padStart(2, "0");
-        const mm = String(date.getMinutes()).padStart(2, "0");
-        parts.push(`scanned ${hh}:${mm}`);
+        parts.push(`scanned ${formatTime(date)}`);
       }
     } else {
       parts.push("scanned");

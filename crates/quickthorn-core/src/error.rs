@@ -2391,6 +2391,16 @@ fn classify(
             Some(key.clone()),
             Some("Set ui.system_dark_theme to dark or night-quickthorn."),
         ),
+        CoreError::SettingsInvalidChoice { key, .. } if key == "ui.date_format" => (
+            Kind::SettingsInvalidChoice,
+            Some(key.clone()),
+            Some("Set ui.date_format to standard, or to a pattern like DD.MM.YYYY, MM/DD/YYYY or YYYY-MM-DD. Use YY for a two-digit year."),
+        ),
+        CoreError::SettingsInvalidChoice { key, .. } if key == "ui.time_format" => (
+            Kind::SettingsInvalidChoice,
+            Some(key.clone()),
+            Some("Set ui.time_format to 24h or 12h."),
+        ),
         CoreError::SettingsInvalidChoice { key, .. } if key == "ui.thumbnail_size" => (
             Kind::SettingsInvalidChoice,
             Some(key.clone()),

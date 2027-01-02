@@ -12,6 +12,7 @@ import {
   VCS_PAGE_SIZE,
   VCS_POLL_MS,
 } from "./vcsChanges";
+import { formatDateTime } from "../dateTimeFormat";
 
 const STATUS: Record<string, readonly [string, string]> = {
   none: [" ", "No change"],
@@ -55,7 +56,7 @@ function serverStatusInfo(state: SvnServerCheckState): { text: string; tone: Ser
   if (state === "NotRun") return { text: "Server: not checked", tone: "idle" };
   if (state === "Running") return { text: "Checking server…", tone: "running" };
   if ("Done" in state) {
-    return { text: `Server checked at ${new Date(state.Done.checked_at * 1000).toISOString()}`, tone: "ok" };
+    return { text: `Server checked at ${formatDateTime(new Date(state.Done.checked_at * 1000), { seconds: true })}`, tone: "ok" };
   }
   if ("AuthenticationFailed" in state) {
     return { text: `Server authentication failed. ${state.AuthenticationFailed}`, tone: "error" };
@@ -357,7 +358,7 @@ export function SvnChangesOverlay(props: { onClose: () => void; onJump: () => vo
                   </span>
                   <Show when={result().previous_server_check_at != null}>
                     <span class="svn-changes__prev-check">
-                      Last successful server check: {new Date((result().previous_server_check_at ?? 0) * 1000).toISOString()}
+                      Last successful server check: {formatDateTime(new Date((result().previous_server_check_at ?? 0) * 1000), { seconds: true })}
                     </span>
                   </Show>
                 </div>

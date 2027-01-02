@@ -4,6 +4,7 @@
  * these helpers rather than drifting into two conventions.
  */
 import type { Row } from "../generated/api";
+import { dateFormat, formatDate, formatDateTime, formatDayMonth, formatTime } from "../dateTimeFormat";
 import { tcCompat } from "../tcCompat";
 
 const wholeNumber = new Intl.NumberFormat();
@@ -37,26 +38,24 @@ export function formatBytes(bytes: number): string {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
 /** Format provider mtime from the generated Row DTO; absent metadata stays honest. */
 export function formatModified(mtime: number | null | undefined): string {
-  if (mtime == null) return "—";
+  const date = validDate(mtime);
+  return date ? formatDateTime(date) : "—";
+}
+
+function validDate(mtime: number | null | undefined): Date | null {
+  if (mtime == null) return null;
   const date = new Date(mtime * 1000);
-  if (Number.isNaN(date.getTime())) return "—";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = MONTHS[date.getMonth()];
-  const year = date.getFullYear();
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${day} ${month} ${year} ${hours}:${minutes}`;
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /**
  * The Modified cell's narrow form (UX-23): a column too narrow for
  * `06 Sep 2026 13:22` cut the time off. This year's dates drop the year and
  * keep the time (`06 Sep 13:22`); older dates drop the time and keep the year
- * (`06 Sep 2025`) — the part that still distinguishes them. The panel renders
+ * (`06 Sep 2025`) — the part that still distinguishes them. A date format the
+ * user chose always shows in full, so only the time goes. The panel renders
  * both forms and the cell's own width picks one (`.row__modified` container
  * query in base.css).
  */
@@ -64,13 +63,8 @@ export function formatModifiedCompact(
   mtime: number | null | undefined,
   now: Date = new Date(),
 ): string {
-  if (mtime == null) return "—";
-  const date = new Date(mtime * 1000);
-  if (Number.isNaN(date.getTime())) return "—";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = MONTHS[date.getMonth()];
-  if (date.getFullYear() !== now.getFullYear()) return `${day} ${month} ${date.getFullYear()}`;
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${day} ${month} ${hours}:${minutes}`;
+  const date = validDate(mtime);
+  if (!date) return "—";
+  if (dateFormat() !== "standard" || date.getFullYear() !== now.getFullYear()) return formatDate(date);
+  return `${formatDayMonth(date)} ${formatTime(date)}`;
 }

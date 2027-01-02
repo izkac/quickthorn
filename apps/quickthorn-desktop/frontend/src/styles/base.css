@@ -2665,6 +2665,9 @@ img.row__icon {
   content: "]" / "";
 }
 
+/* `ui.time_format = "12h"`: room for `06 Sep 2026 01:22 PM`. */
+:root[data-time-12h] { --col-modified: 9.75rem; }
+
 /* `ui.exact_sizes`: room for full byte counts. A width the user dragged is set
    on the root itself and wins over this one. */
 :root[data-exact-sizes] { --col-size: 7.5rem; }
@@ -2966,6 +2969,17 @@ img.row__icon {
   }
 
   .row__modified-short {
+    display: inline;
+  }
+}
+
+/* AM or PM makes the full form longer, so it gives way earlier. */
+@container (max-width: 9rem) {
+  :root[data-time-12h] .row__modified-full {
+    display: none;
+  }
+
+  :root[data-time-12h] .row__modified-short {
     display: inline;
   }
 }
@@ -10287,6 +10301,11 @@ button.find-overlay__inline:hover,
 
 .transfer-setting-row .name-prompt__input {
   inline-size: 8rem;
+}
+
+/* As tall as the segmented choices beside it. */
+.appearance-choice__controls select {
+  min-height: 31px;
 }
 
 .appearance-choice__copy {
