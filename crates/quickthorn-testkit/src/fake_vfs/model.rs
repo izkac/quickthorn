@@ -567,6 +567,13 @@ impl Tree {
     }
 
     /// Delete `path`. See [`quickthorn_vfs::VfsProvider::delete`].
+    /// Whether the entry at `path` carries the read-only flag.
+    pub(crate) fn is_read_only(&self, path: &VPath) -> bool {
+        self.nodes
+            .get(path.segments())
+            .is_some_and(|node| node.entry_attributes.readonly == Some(true))
+    }
+
     pub(crate) fn delete(&mut self, path: &VPath, mode: DeleteMode) -> VfsResult<()> {
         let key = path.segments().to_vec();
         if key.is_empty() {

@@ -1982,22 +1982,35 @@ pub(crate) fn remove_entry(item: &PlanItem, provider: &dyn VfsProvider) -> Resul
     };
     // The source of a move, already copied. A rename moves a read-only file
     // without asking, so moving it to another drive must not stop here and
-    // leave it in both places. A plain delete of one is still refused.
+    // leave it in both places. A plain delete follows the job's read-only
+    // policy instead (`engine::read_only`).
+    let is_read_only = provider.metadata(target).is_ok_and(|found| {
+        found.file_type == FileType::File && found.attributes.readonly == Some(true)
+    });
+    if !is_read_only {
+        return Err(refused);
+    }
+    clear_and_remove(provider, target, DeleteMode::Single, refused)
+}
+
+/// Clear `target`'s read-only flag and remove it, putting the flag back when
+/// the removal still fails. `refused` is the answer if the flag stays.
+pub(crate) fn clear_and_remove(
+    provider: &dyn VfsProvider,
+    target: &VPath,
+    mode: DeleteMode,
+    refused: VfsError,
+) -> Result<(), VfsError> {
     let read_only = |read_only| quickthorn_vfs::SetAttributesRequest {
         read_only: Some(read_only),
         ..Default::default()
     };
-    let is_read_only = provider.metadata(target).is_ok_and(|found| {
-        found.file_type == FileType::File && found.attributes.readonly == Some(true)
-    });
-    if !is_read_only || provider.set_attributes(target, &read_only(false)).is_err() {
+    if provider.set_attributes(target, &read_only(false)).is_err() {
         return Err(refused);
     }
-    provider
-        .delete(target, DeleteMode::Single)
-        .inspect_err(|_| {
-            let _ = provider.set_attributes(target, &read_only(true));
-        })
+    provider.delete(target, mode).inspect_err(|_| {
+        let _ = provider.set_attributes(target, &read_only(true));
+    })
 }
 
 /// Create the folder `item` stands for at `target`, with the permissions of the

@@ -4,9 +4,9 @@
 
 ## 2. Engine
 
-- [ ] 2.1 Carry the read-only policy on `Delete`/`DeleteChildren` jobs through the plan and the journal (additive, default Fail, journaled standing answer); verify with a journal test that an old record reads as Fail and a standing answer survives a resume.
-- [ ] 2.2 In delete execution, on a refused removal of a non-guarded file or folder whose fresh metadata is read-only, apply the policy: Fail records a read-only reason, Skip records skipped, Delete clears the flag, removes, restores the flag if removal still fails; non-read-only refusals keep ordinary handling and elevation evidence; verify with FakeVfs tests per policy for a file and a folder, the restore-on-failure case and the unchanged access-denied case.
-- [ ] 2.3 Park on Ask and resolve through the engine's read-only answer (this item / all later, generation-checked like collisions); verify with tests: ask parks naming the item, delete-this-item re-parks at the next one, delete-all and skip-all finish without parking, a mismatched generation is refused, and a parked job resumed after restart is still parked.
+- [x] 2.1 Carry the read-only policy on `Delete`/`DeleteChildren` jobs through the plan and the journal (additive, default Fail, journaled standing answer); verify with a journal test that an old record reads as Fail and a standing answer survives a resume.
+- [x] 2.2 In delete execution, on a refused removal of a non-guarded file or folder whose fresh metadata is read-only, apply the policy: Fail records a read-only reason, Skip records skipped, Delete clears the flag, removes, restores the flag if removal still fails; non-read-only refusals keep ordinary handling and elevation evidence; verify with FakeVfs tests per policy for a file and a folder, the restore-on-failure case and the unchanged access-denied case.
+- [x] 2.3 Park on Ask and resolve through the engine's read-only answer (this item / all later, generation-checked like collisions); verify with tests: ask parks naming the item, delete-this-item re-parks at the next one, delete-all and skip-all finish without parking, a mismatched generation is refused, and a parked job resumed after restart is still parked.
 
 ## 3. Platform and workspace
 

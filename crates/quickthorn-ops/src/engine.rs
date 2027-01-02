@@ -1534,6 +1534,7 @@ struct JobRecord {
     elevation: Option<crate::ElevationAudit>,
     archive_test: Option<crate::archive_test::ArchiveTestCheckpoint>,
     archive_passwords: archive_password::ArchiveDecisions,
+    read_only: read_only::State,
     pack_password: Option<Arc<quickthorn_vfs::ArchivePassword>>,
     reviewed: Option<ReviewedItem>,
     /// This finished job already fed a stack (or never will again): arming
@@ -3173,6 +3174,35 @@ fn phase(record: &JobRecord) -> Phase {
 }
 
 impl JobRecord {
+    /// The state a recovered job resumes in. A job whose paths could not be
+    /// written down faithfully is not resumed: acting on a *nearly* right
+    /// path is worse than not acting.
+    fn recovered_state(job: &crate::journal::RecoveredJob) -> JobState {
+        if job.state.is_terminal() {
+            job.state
+        } else if job.exact {
+            if job.archive_passwords.question.is_some()
+                || job.read_only_state.parked.is_some()
+                || (!job.pending_failures.values().any(|f| f.retry_requested)
+                    && (job.parked.is_some()
+                        || job.pending_failures.values().any(|f| !f.retry_requested)))
+            {
+                JobState::AwaitingDecision
+            } else {
+                JobState::Queued
+            }
+        } else {
+            JobState::Failed
+        }
+    }
+
+    /// An answered question lets the job run again.
+    fn requeue(&mut self, shared: &Shared) {
+        self.state = JobState::Queued;
+        self.awaiting_resume = false;
+        shared.note_order(self);
+    }
+
     /// Rebuild a record from what the journal remembered.
     fn recovered(mut job: crate::journal::RecoveredJob) -> Self {
         let audit = if let JobRequest::ElevatedRetry(request) = &job.request {
@@ -3239,6 +3269,7 @@ impl JobRecord {
             ),
             None => (items_total, bytes_total, files_total, files_settled_total),
         };
+        let state = Self::recovered_state(&job);
         // Typed verify failures survive in the transfer history; failed-item
         // records keep only their reason text. Typed trash failure kinds
         // survive in `job.trash_failures` keyed by failure ordinal.
@@ -3319,23 +3350,6 @@ impl JobRecord {
                 }
             };
         let unlisted_failures = failure_count.saturating_sub(failures.len() as u64);
-        // A job whose paths could not be written down faithfully is not
-        // resumed. Acting on a *nearly* right path is worse than not acting.
-        let state = if job.state.is_terminal() {
-            job.state
-        } else if job.exact {
-            if job.archive_passwords.question.is_some()
-                || (!job.pending_failures.values().any(|f| f.retry_requested)
-                    && (job.parked.is_some()
-                        || job.pending_failures.values().any(|f| !f.retry_requested)))
-            {
-                JobState::AwaitingDecision
-            } else {
-                JobState::Queued
-            }
-        } else {
-            JobState::Failed
-        };
         let (files_succeeded, files_skipped, files_failed) = match (
             job.state.is_terminal(),
             job.files_succeeded,
@@ -3359,6 +3373,7 @@ impl JobRecord {
             elevation: audit,
             archive_test: job.archive_test,
             archive_passwords: job.archive_passwords,
+            read_only: job.read_only_state,
             pack_password: None,
             reviewed: None,
             // A job already finished in the journal was armed before the
@@ -3375,6 +3390,7 @@ impl JobRecord {
                 transfer_options: job.transfer_options,
                 pack_encryption: job.pack_encryption,
                 pack_no_compression: job.pack_no_compression,
+                read_only_policy: job.read_only,
             }),
             retry_ids: BTreeSet::new(),
             filter_counts: job.filter_counts,
@@ -3508,6 +3524,26 @@ impl JobRecord {
             .saturating_add(self.failures.len() as u64)
     }
 
+    /// The answers the question a parked job waits on allows.
+    fn parked_decisions(&self) -> Option<ParkedDecisions> {
+        if self.state != JobState::AwaitingDecision {
+            None
+        } else if let Some(question) = &self.archive_passwords.question {
+            Some(ParkedDecisions::ArchivePassword(question.dto()))
+        } else if let Some(question) = &self.read_only.parked {
+            Some(ParkedDecisions::ReadOnly(question.dto()))
+        } else if let Some(failure) = self.pending_failures.values().find(|f| !f.retry_requested) {
+            Some(ParkedDecisions::Failure(failure_decisions(
+                failure,
+                &self.items,
+            )))
+        } else {
+            collision_item(self)
+                .ok()
+                .map(|(index, _)| ParkedDecisions::Collision(conflict_decisions(self, index)))
+        }
+    }
+
     fn summary(&self, id: JobId) -> JobSummary {
         let (source, destination) = history_paths(&self.spec.request);
         JobSummary {
@@ -3537,22 +3573,7 @@ impl JobRecord {
             failure_count: self.failure_count(),
             skipped: self.skipped,
             parked_on: self.parked_on.clone(),
-            decisions: if self.state != JobState::AwaitingDecision {
-                None
-            } else if let Some(question) = &self.archive_passwords.question {
-                Some(ParkedDecisions::ArchivePassword(question.dto()))
-            } else if let Some(failure) =
-                self.pending_failures.values().find(|f| !f.retry_requested)
-            {
-                Some(ParkedDecisions::Failure(failure_decisions(
-                    failure,
-                    &self.items,
-                )))
-            } else {
-                collision_item(self)
-                    .ok()
-                    .map(|(index, _)| ParkedDecisions::Collision(conflict_decisions(self, index)))
-            },
+            decisions: self.parked_decisions(),
             parked_failure: (self.state == JobState::AwaitingDecision
                 && self.archive_passwords.question.is_none())
             .then(|| {
@@ -4743,6 +4764,7 @@ fn reverse_job_record(
         elevation: None,
         archive_test: None,
         archive_passwords: Default::default(),
+        read_only: Default::default(),
         pack_password: None,
         reviewed: None,
         undo_armed: false,
@@ -6083,6 +6105,7 @@ impl Engine {
             // Verify, speed limit and filters are not carried over: a retry
             // names each failed item exactly, often across several folders.
             transfer_options: crate::TransferOptions::default(),
+            read_only_policy: quickthorn_api::ReadOnlyPolicy::default(),
         };
         let job = self.submit(spec)?;
         // Retrying is acting on the failures: the original no longer needs
@@ -6487,6 +6510,7 @@ impl Engine {
             elevation: audit,
             archive_test: None,
             archive_passwords: Default::default(),
+            read_only: Default::default(),
             pack_password,
             reviewed,
             undo_armed: false,
@@ -9286,7 +9310,7 @@ fn run_job(shared: Arc<Shared>, id: u64) {
                 policy,
             }) => trash_purge_group_step(&shared, id, &indices, &items, policy, &cache),
         };
-        if !keep_going {
+        if !read_only::goes_on(&shared, id, keep_going) {
             return;
         }
     }
@@ -10528,21 +10552,20 @@ fn execute_queued_item(
             Err(error) => return Ok(engine_unpack::stream_failure(ctx, error)),
         }
     }
-    Ok(
-        match streams.provider(location, request, item, ctx, cache) {
-            Ok(Some(provider)) => {
-                let ctx = ItemContext {
-                    provider: &provider,
-                    ..ctx.clone()
-                };
-                execute_item_with_split_stream(item, &ctx, recovered, &mut streams.split, verify)
-            }
-            Ok(None) => {
-                execute_item_with_split_stream(item, ctx, recovered, &mut streams.split, verify)
-            }
-            Err(error) => engine_unpack::stream_failure(ctx, error),
-        },
-    )
+    let outcome = match streams.provider(location, request, item, ctx, cache) {
+        Ok(Some(provider)) => {
+            let ctx = ItemContext {
+                provider: &provider,
+                ..ctx.clone()
+            };
+            execute_item_with_split_stream(item, &ctx, recovered, &mut streams.split, verify)
+        }
+        Ok(None) => {
+            execute_item_with_split_stream(item, ctx, recovered, &mut streams.split, verify)
+        }
+        Err(error) => engine_unpack::stream_failure(ctx, error),
+    };
+    Ok(read_only::settle((shared, id, index), item, outcome))
 }
 
 fn remember_move_source(
@@ -10647,6 +10670,15 @@ impl Settled {
     fn stops(&self) -> bool {
         self.parked.is_some() || self.failure.is_some() || self.failed_stop
     }
+}
+
+/// A job just parked: tell observers, and let the next queued job start.
+fn announce_park(shared: &Arc<Shared>, event: Option<JobEvent>) {
+    if let Some(event) = event {
+        (shared.sink)(event);
+    }
+    shared.changed.notify_all();
+    start_next(shared);
 }
 
 /// Make the exact question durable before a caller can answer it. A resolver
@@ -13285,6 +13317,15 @@ fn delete_batch_step(
                         }
                     }
                 }
+                let skips = read_only::settle_slice(
+                    &shared,
+                    id,
+                    slice,
+                    (&indices[..], &items[..]),
+                    &mut results,
+                    after_move,
+                    &halt,
+                );
                 let has_errors = results.iter().any(|res| matches!(res, Some(Err(_))));
                 let settle_identity =
                     (after_move || has_errors).then(|| cache.validated_identity(&shared));
@@ -13369,7 +13410,7 @@ fn delete_batch_step(
                             res => {
                                 let failed = res.is_err();
                                 let outcome = match res {
-                                    Err(err) if !after_move => Executed::Failed(err),
+                                    Err(err) if !after_move => skips.executed(pos, err),
                                     res => crate::runner::settle_removal(item, res),
                                 };
                                 let identity = settle_identity
@@ -14959,6 +15000,8 @@ mod samples_capacity_tests {
             },
             conflict: ConflictPolicy::Fail,
             error: quickthorn_api::ErrorPolicy::Continue,
+            read_only: Default::default(),
+            read_only_state: Default::default(),
             retry_of: None,
             items: Vec::new(),
             cursor: 0,
@@ -15451,6 +15494,9 @@ mod engine_redo;
 
 #[path = "engine_archive_password.rs"]
 pub(crate) mod archive_password;
+
+#[path = "engine_read_only.rs"]
+pub(crate) mod read_only;
 
 #[path = "engine_archive_test.rs"]
 mod engine_archive_test;

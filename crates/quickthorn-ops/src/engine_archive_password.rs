@@ -225,11 +225,7 @@ pub(super) fn park(
         shared.touch(&mut jobs, id)
     };
     drop(guard);
-    if let Some(event) = event {
-        (shared.sink)(event);
-    }
-    shared.changed.notify_all();
-    start_next(shared);
+    announce_park(shared, event);
     Ok(())
 }
 
@@ -467,9 +463,7 @@ impl Engine {
                 record.pack_password = Some(Arc::new(password));
             }
             record.archive_passwords.apply(question, Some(decision));
-            record.state = JobState::Queued;
-            record.awaiting_resume = false;
-            self.shared.note_order(record);
+            record.requeue(&self.shared);
         }
         drop(guard);
         self.start_ready();

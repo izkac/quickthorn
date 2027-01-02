@@ -921,7 +921,9 @@ use quickthorn_api::JobId;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{OpsError, Result, RetentionError};
-use quickthorn_api::{ConflictDecision, ConflictPolicy, ErrorPolicy, JobState};
+use quickthorn_api::{
+    ConflictDecision, ConflictPolicy, ErrorPolicy, JobState, ReadOnlyDecision, ReadOnlyPolicy,
+};
 
 use crate::job::{
     FilterCounts, ItemAction, JobRequest, JobSpec, MoveLeafKind, Plan, PlanItem, TransferOptions,
@@ -935,13 +937,18 @@ use journal_undo::{DurableUndo, ReplayedUndo, UndoReplay};
 #[path = "journal_redo.rs"]
 mod journal_redo;
 use journal_redo::RedoChange;
+#[path = "journal_read_only.rs"]
+mod read_only_journal;
 
 /// The highest journal format this build reads.
 ///
 /// A journal whose version this build does not understand is refused rather
 /// than guessed at: acting on a half-understood record is how a recovery
 /// deletes the wrong file.
-const FORMAT_VERSION: u32 = DELETE_CHILDREN_FORMAT_VERSION;
+const FORMAT_VERSION: u32 = READ_ONLY_FORMAT_VERSION;
+/// Format 20: a permanent delete's read-only policy, when it is not the
+/// default, and [`Record::ReadOnly`]. Declared lazily before the first.
+const READ_ONLY_FORMAT_VERSION: u32 = 20;
 const DELETE_CHILDREN_FORMAT_VERSION: u32 = 19;
 const ELEVATION_FORMAT_VERSION: u32 = 18;
 const ARCHIVE_PASSWORD_FORMAT_VERSION: u32 = 17;
@@ -1239,6 +1246,9 @@ enum Record {
         retry_of: Option<JobId>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         transfer_options: Option<TransferOptions>,
+        /// Absent for the default, so such a job journals as it always did.
+        #[serde(default, skip_serializing_if = "read_only_journal::is_fail")]
+        read_only: ReadOnlyPolicy,
     },
     JobSpeedLimit {
         job: u64,
@@ -1358,6 +1368,17 @@ enum Record {
         purpose: quickthorn_api::ArchivePasswordPurpose,
         attempt: u64,
         decision: Option<quickthorn_api::ArchivePasswordDecision>,
+    },
+    /// A permanent delete parked on a read-only item (no decision), or the
+    /// answer to it: for that item only, or for every later one.
+    ReadOnly {
+        job: u64,
+        path: PathRecord,
+        is_dir: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decision: Option<ReadOnlyDecision>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        apply_to_all: bool,
     },
     /// The actual unanswered collision, durable before it becomes answerable.
     Parked {
@@ -1742,6 +1763,9 @@ impl Record {
     /// Minimum header format for this record in a compacted journal.
     /// Native path overlays in any payload additionally require format 6.
     fn compacted_format(&self) -> u32 {
+        if self.requires_read_only_format() {
+            return READ_ONLY_FORMAT_VERSION;
+        }
         if self.requires_delete_children_format() {
             return DELETE_CHILDREN_FORMAT_VERSION;
         }
@@ -3203,6 +3227,8 @@ impl Journal {
                 retry_of: Option<JobId>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 transfer_options: Option<&'a TransferOptions>,
+                #[serde(skip_serializing_if = "read_only_journal::is_fail")]
+                read_only: ReadOnlyPolicy,
             },
         }
         let transfer_options = stored_options(&spec.transfer_options);
@@ -3241,12 +3267,15 @@ impl Journal {
                 error: spec.error_policy,
                 retry_of: spec.retry_of,
                 transfer_options,
+                read_only: spec.read_only_policy,
             },
         )
         .map_err(|error| OpsError::Journal {
             message: format!("cannot encode a journal record: {error}"),
         })?;
-        let required_format = if matches!(
+        let required_format = if !read_only_journal::is_fail(&spec.read_only_policy) {
+            READ_ONLY_FORMAT_VERSION
+        } else if matches!(
             spec.request,
             JobRequest::DeleteChildren { .. } | JobRequest::TrashChildren { .. }
         ) {
@@ -3765,6 +3794,7 @@ impl Journal {
             error: spec.error_policy,
             retry_of: spec.retry_of,
             transfer_options: stored_options(&spec.transfer_options).cloned(),
+            read_only: spec.read_only_policy,
         })?;
         self.write_plan(job, plan)?;
         self.sync()
@@ -3801,6 +3831,7 @@ impl Journal {
             error: spec.error_policy,
             retry_of: spec.retry_of,
             transfer_options: None,
+            read_only: spec.read_only_policy,
         })?;
         self.write_plan_items(job, items)?;
         self.write_record(&Record::Planned {
@@ -3849,6 +3880,7 @@ impl Journal {
             error: spec.error_policy,
             retry_of: spec.retry_of,
             transfer_options: stored_options(&spec.transfer_options).cloned(),
+            read_only: spec.read_only_policy,
         })?;
         if let Some(plan) = plan {
             self.write_plan(job, plan)?;
@@ -4101,6 +4133,9 @@ impl Journal {
         self.sync()
     }
     fn declare_submission(&mut self, spec: &crate::JobSpec) -> Result<()> {
+        if !read_only_journal::is_fail(&spec.read_only_policy) {
+            self.declare_format(READ_ONLY_FORMAT_VERSION)?;
+        }
         if matches!(spec.request, JobRequest::ElevatedRetry(_)) {
             self.declare_format(ELEVATION_FORMAT_VERSION)?;
             return self.sync();
@@ -4197,6 +4232,7 @@ impl Journal {
             error: ErrorPolicy::Stop,
             retry_of: None,
             transfer_options: None,
+            read_only: ReadOnlyPolicy::default(),
         })?;
         for item in items {
             self.write_record(&Record::ReverseItem {
@@ -5027,6 +5063,9 @@ pub struct RecoveredJob {
     pub request: JobRequest,
     pub conflict: ConflictPolicy,
     pub error: ErrorPolicy,
+    /// The read-only policy, rewritten by a standing answer.
+    pub read_only: ReadOnlyPolicy,
+    pub(crate) read_only_state: crate::engine::read_only::State,
     pub retry_of: Option<JobId>,
     pub items: Vec<PlanItem>,
     /// The next item to attempt: the lowest index not recorded complete.
@@ -5312,16 +5351,7 @@ fn read_records_through(path: &Path, limit: Option<u64>, max_format: u32) -> Res
                 ),
             });
         }
-        if format_version < DELETE_CHILDREN_FORMAT_VERSION
-            && record.requires_delete_children_format()
-        {
-            return Err(OpsError::Journal {
-                message: format!(
-                    "queue journal at {} contains a compact delete/trash request before format {DELETE_CHILDREN_FORMAT_VERSION} transition",
-                    path.display()
-                ),
-            });
-        }
+        check_delete_formats(&record, format_version, path)?;
         if format_version < ELEVATION_FORMAT_VERSION && record.requires_elevation_format() {
             return Err(OpsError::Journal {
                 message: format!(
@@ -5760,6 +5790,30 @@ impl ItemProgress {
     }
 }
 
+/// A compact or read-only delete record must follow the declaration of the
+/// format that introduced it.
+fn check_delete_formats(record: &Record, format_version: u32, path: &Path) -> Result<()> {
+    let (required, what) = if record.requires_read_only_format() {
+        (READ_ONLY_FORMAT_VERSION, "a read-only delete record")
+    } else if record.requires_delete_children_format() {
+        (
+            DELETE_CHILDREN_FORMAT_VERSION,
+            "a compact delete/trash request",
+        )
+    } else {
+        return Ok(());
+    };
+    if format_version < required {
+        return Err(OpsError::Journal {
+            message: format!(
+                "queue journal at {} contains {what} before format {required} transition",
+                path.display()
+            ),
+        });
+    }
+    Ok(())
+}
+
 /// Build the queue from the records, in order.
 fn fold(records: Vec<Record>) -> Recovered {
     let mut jobs: BTreeMap<u64, RecoveredJob> = BTreeMap::new();
@@ -5800,6 +5854,7 @@ fn fold(records: Vec<Record>) -> Recovered {
                 error,
                 retry_of,
                 transfer_options,
+                read_only,
                 ..
             } => {
                 last_id = last_id.max(job);
@@ -5837,6 +5892,8 @@ fn fold(records: Vec<Record>) -> Recovered {
                         request: request.to_request(),
                         conflict,
                         error,
+                        read_only,
+                        read_only_state: Default::default(),
                         retry_of,
                         items: Vec::new(),
                         cursor: 0,
@@ -5934,6 +5991,8 @@ fn fold(records: Vec<Record>) -> Recovered {
                         request: request.to_request(),
                         conflict,
                         error,
+                        read_only: ReadOnlyPolicy::default(),
+                        read_only_state: Default::default(),
                         retry_of,
                         items: Vec::new(),
                         cursor: 0,
@@ -6064,6 +6123,7 @@ fn fold(records: Vec<Record>) -> Recovered {
             Record::ArchiveTestReport { job, checkpoint } => {
                 recover_archive_test_report(jobs.get_mut(&job), checkpoint);
             }
+            record @ Record::ReadOnly { .. } => read_only_journal::replay(&mut jobs, record),
             Record::ScanCoverage {
                 job,
                 errors,
@@ -6779,6 +6839,7 @@ impl Record {
             | Self::FailedItems { job, .. }
             | Self::ArchiveTestReport { job, .. }
             | Self::ArchivePassword { job, .. }
+            | Self::ReadOnly { job, .. }
             | Self::Terminal { job, .. }
             | Self::Retired { job, .. }
             | Self::IssuesAcknowledged { job, .. } => Some(*job),
@@ -7957,6 +8018,7 @@ mod tests {
                         error,
                         retry_of: None,
                         transfer_options: None,
+                        read_only: spec.read_only_policy,
                     })
                     .expect("existing format");
                     let mut actual =
@@ -8015,6 +8077,7 @@ mod tests {
                     error: spec.error_policy,
                     retry_of: None,
                     transfer_options: None,
+                    read_only: spec.read_only_policy,
                 })
                 .expect("ordinary format");
                 expected.push(b'\n');

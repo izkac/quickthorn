@@ -142,6 +142,7 @@ pub struct FakeVfs {
     create_hardlink: bool,
     create_junction: bool,
     link_guards: bool,
+    read_only_refuses_delete: bool,
     volumes: BTreeMap<Vec<quickthorn_vfs::VfsName>, u64>,
 }
 
@@ -155,6 +156,14 @@ impl FakeVfs {
     /// Model a connection that can publish links but cannot prove node identity.
     pub fn without_link_guards(mut self) -> Self {
         self.link_guards = false;
+        self
+    }
+
+    /// Refuse to delete an entry carrying the read-only flag with
+    /// [`VfsError::AccessDenied`], as Windows does, until `set_attributes`
+    /// clears it. Off by default.
+    pub fn refusing_read_only_deletes(mut self) -> Self {
+        self.read_only_refuses_delete = true;
         self
     }
 
@@ -222,6 +231,7 @@ impl FakeVfs {
             create_junction: true,
             volumes: BTreeMap::new(),
             link_guards: true,
+            read_only_refuses_delete: false,
         }
     }
 
@@ -856,7 +866,13 @@ impl VfsProvider for FakeVfs {
     fn delete(&self, path: &VPath, mode: DeleteMode) -> VfsResult<()> {
         self.require_writable("delete")?;
         self.check(OpKind::Delete, path)?;
-        lock_or_recover(&self.tree).delete(path, mode)
+        let mut tree = lock_or_recover(&self.tree);
+        if self.read_only_refuses_delete && tree.is_read_only(path) {
+            return Err(VfsError::AccessDenied {
+                path: path.display(),
+            });
+        }
+        tree.delete(path, mode)
     }
 
     fn rename(&self, from: &VPath, to: &VPath, opts: RenameOptions) -> VfsResult<()> {
@@ -1061,6 +1077,55 @@ size = 1
             )
         });
         assert_fixture_attributes(&vfs, expected);
+    }
+
+    /// Opt-in Windows semantics: an entry with the read-only flag refuses
+    /// `delete` until the flag is cleared. Off by default.
+    #[test]
+    fn read_only_entries_refuse_delete_only_when_opted_in() {
+        let read_only = |vfs: &FakeVfs, path: &VPath, flag| {
+            vfs.set_attributes(
+                path,
+                &SetAttributesRequest {
+                    read_only: Some(flag),
+                    ..Default::default()
+                },
+            )
+            .expect("set read-only");
+        };
+        let file = VPath::parse("/notes/plan.txt").expect("file");
+        let folder = VPath::parse("/archive").expect("folder");
+        let fixture = || {
+            FakeVfs::builder()
+                .dir("/notes")
+                .file("/notes/plan.txt", 3)
+                .dir("/archive")
+                .build()
+        };
+
+        let default = fixture();
+        read_only(&default, &file, true);
+        default
+            .delete(&file, DeleteMode::Single)
+            .expect("default keeps deleting");
+
+        let strict = fixture().refusing_read_only_deletes();
+        for (path, mode) in [
+            (&file, DeleteMode::Single),
+            (&folder, DeleteMode::EmptyDirectory),
+        ] {
+            read_only(&strict, path, true);
+            assert_eq!(
+                strict.delete(path, mode),
+                Err(VfsError::AccessDenied {
+                    path: path.display()
+                })
+            );
+            assert!(strict.metadata(path).is_ok(), "{} stays", path.display());
+            read_only(&strict, path, false);
+            strict.delete(path, mode).expect("deletes once cleared");
+            assert!(strict.metadata(path).is_err(), "{} is gone", path.display());
+        }
     }
 
     fn assert_fixture_attributes<const N: usize>(

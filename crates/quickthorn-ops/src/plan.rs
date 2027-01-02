@@ -169,6 +169,7 @@ fn scan_until_inner(
                     pack_encryption: None,
                     pack_no_compression: false,
                     transfer_options: spec.transfer_options.clone(),
+                    read_only_policy: spec.read_only_policy,
                 },
                 stop,
                 sync_stop,

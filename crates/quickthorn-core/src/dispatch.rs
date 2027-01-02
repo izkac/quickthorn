@@ -1337,10 +1337,6 @@ fn user_keymap_store(workspace: &Workspace) -> Result<&crate::UserKeymapStore> {
         .ok_or_else(|| CoreError::KeymapIo("no user keymap store configured".into()))
 }
 
-/// The queue a job command or query is answered from.
-///
-/// [`CoreError::NoEngine`] when the workspace holds none — the refusal 8.7
-/// bought, now narrowed to the case it was always about.
 /// No job parks on a read-only question until the engine and core wire it
 /// (change `delete-read-only-and-share-trash`, unit 3), so there is never one
 /// to answer; refuse like a job parked on another question.
@@ -1356,6 +1352,10 @@ fn refuse_read_only_answer(
     }))
 }
 
+/// The queue a job command or query is answered from.
+///
+/// [`CoreError::NoEngine`] when the workspace holds none — the refusal 8.7
+/// bought, now narrowed to the case it was always about.
 fn engine(workspace: &Workspace) -> Result<&std::sync::Arc<quickthorn_ops::Engine>> {
     workspace.engine().ok_or(CoreError::NoEngine)
 }

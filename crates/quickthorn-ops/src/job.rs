@@ -5,7 +5,9 @@
 //! the rest of the crate speaks, and keeping them free of I/O is what lets the
 //! pre-scan, the runner and the journal each be tested without the other two.
 
-use quickthorn_api::{ConflictPolicy, ErrorPolicy, JobId, JobState, OpKind, TransferOperation};
+use quickthorn_api::{
+    ConflictPolicy, ErrorPolicy, JobId, JobState, OpKind, ReadOnlyPolicy, TransferOperation,
+};
 use quickthorn_platform::edit_temp::StagedEditFile;
 use quickthorn_platform::trash::TrashItemRef;
 
@@ -484,6 +486,9 @@ pub struct JobSpec {
     pub pack_encryption: Option<bool>,
     /// Pack without compressing.
     pub pack_no_compression: bool,
+    /// What a permanent delete does with an item it may not remove because it
+    /// is read-only. Only `Delete` and `DeleteChildren` items consult it.
+    pub read_only_policy: ReadOnlyPolicy,
 }
 
 impl JobSpec {
@@ -497,7 +502,14 @@ impl JobSpec {
             transfer_options: TransferOptions::default(),
             pack_encryption: None,
             pack_no_compression: false,
+            read_only_policy: ReadOnlyPolicy::default(),
         }
+    }
+
+    /// Override the read-only policy of a permanent delete.
+    pub fn with_read_only_policy(mut self, policy: ReadOnlyPolicy) -> Self {
+        self.read_only_policy = policy;
+        self
     }
 
     /// Override the error policy.

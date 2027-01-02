@@ -390,6 +390,12 @@ hang gates. `call_count(OpKind::MetadataNoFollow)` and
 `Metadata`, `Read` and `List`, including failures and calls still held in a hang
 gate. Snapshot these totals before a cached query to prove it performed no I/O.
 
+`FakeVfs` deletes read-only entries by default. `.refusing_read_only_deletes()`
+(on the built `FakeVfs`) makes `delete` of an entry carrying the read-only flag
+fail with `AccessDenied`, as Windows does, until `set_attributes` clears the
+flag. Fault rules still apply first, so `.after_calls(1)` on `OpKind::Delete`
+fails the retry after the flag is cleared.
+
 ### Deterministic watch tests
 
 Pair a scripted watch stream with a stepped clock and debounce becomes exact
