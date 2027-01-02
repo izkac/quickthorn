@@ -381,6 +381,27 @@ mod ask {
     }
 
     #[test]
+    fn a_missing_question_and_a_changed_one_are_refused_in_different_words() {
+        let path = "/notes/plan.txt";
+        let vfs = fixture(&["/notes"], &[path], &[path], 1);
+        let queue = queue(&vfs);
+        let id = delete(&queue.engine, &[path], false, ReadOnlyPolicy::Ask);
+        assert_eq!(queue.engine.wait(id), Some(JobState::AwaitingDecision));
+        let stale = queue.engine.job(id).expect("job").generation - 1;
+        let refusal = |generation| {
+            queue
+                .engine
+                .resolve_read_only(id, ReadOnlyDecision::Skip, false, generation)
+                .expect_err("refused")
+                .to_string()
+        };
+        assert!(refusal(Some(stale)).contains("question changed"));
+        answer(&queue.engine, id, ReadOnlyDecision::Skip, false);
+        assert_eq!(queue.engine.wait(id), Some(JobState::CompletedWithErrors));
+        assert!(refusal(None).contains("no read-only question"));
+    }
+
+    #[test]
     fn an_answer_to_an_older_question_is_refused() {
         let path = "/notes/plan.txt";
         let vfs = fixture(&["/notes"], &[path], &[path], 1);

@@ -207,7 +207,7 @@ fn a_permanent_delete_stops_undo_and_the_older_copy_stays() {
     .expect("copy");
     let mut session = fx.session();
     session
-        .submit_delete(&doomed, false, true)
+        .submit_delete(&doomed, false, quickthorn_api::ReadOnlyPolicy::Fail, true)
         .expect("permanent delete");
     wait_until_not_busy(&mut session);
     drop(session);
@@ -248,7 +248,7 @@ fn undo_list_shows_both_stacks_newest_first_with_the_barrier_reason() {
         )
         .expect("copy");
     let delete = session
-        .submit_delete(&doomed, false, true)
+        .submit_delete(&doomed, false, quickthorn_api::ReadOnlyPolicy::Fail, true)
         .expect("permanent delete");
     wait_until_not_busy(&mut session);
     let mkdir = session

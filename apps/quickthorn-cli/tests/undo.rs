@@ -191,7 +191,7 @@ fn permanent_delete_reports_unsupported_and_never_undoes_an_older_copy() {
     .expect("older copy");
     let mut session = QueueSession::open(Some(&queue)).expect("queue");
     session
-        .submit_delete(&doomed, false, true)
+        .submit_delete(&doomed, false, quickthorn_api::ReadOnlyPolicy::Fail, true)
         .expect("permanent delete");
     until("delete barrier to finish arming", || {
         session

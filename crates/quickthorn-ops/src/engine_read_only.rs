@@ -321,17 +321,19 @@ impl Engine {
         let question = {
             let jobs = lock(&self.shared.jobs);
             let record = jobs.get(&id.get()).ok_or_else(|| Self::unknown_job(id))?;
-            record
+            let refuse = |why: &str| OpsError::InvalidRequest {
+                message: format!("{id} {why}"),
+            };
+            let question = record
                 .read_only
                 .parked
                 .clone()
-                .filter(|_| {
-                    record.state == JobState::AwaitingDecision
-                        && expected_generation.is_none_or(|expected| expected == record.generation)
-                })
-                .ok_or_else(|| OpsError::InvalidRequest {
-                    message: format!("{id} read-only question changed; review the current one"),
-                })?
+                .filter(|_| record.state == JobState::AwaitingDecision)
+                .ok_or_else(|| refuse("has no read-only question to answer"))?;
+            if expected_generation.is_some_and(|expected| expected != record.generation) {
+                return Err(refuse("read-only question changed; review the current one"));
+            }
+            question
         };
         journal_write(&self.shared, |journal| {
             journal.read_only(id, &question, Some((decision, apply_to_all)))

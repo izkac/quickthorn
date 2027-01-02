@@ -15,12 +15,12 @@
 
 ## 4. CLI
 
-- [ ] 4.1 Add `quickthorn-cli delete --delete-read-only` (submits Delete, default stays Fail) and `quickthorn-cli queue resolve-read-only <JOB> --decision delete|skip [--all] [--generation N] [--json]` with a typed refusal when the job is not parked on a read-only question; show the read-only question in queue JSON/text inspection; verify with CLI integration tests on a real read-only temp file (flag removes it; a parked job answered `delete --all` finishes; wrong question kind refuses).
-- [ ] 4.2 Update `docs/running-quickthorn.md` (delete and trash sections, queue command table) for the new flag, the resolve command, the read-only question and Windows network shares; verify by reading the rendered rows against the CLI `--help` output.
+- [x] 4.1 Add `quickthorn-cli delete --delete-read-only` (submits Delete, default stays Fail) and `quickthorn-cli queue resolve-read-only <JOB> --decision delete|skip [--all] [--generation N] [--json]` with a typed refusal when the job is not parked on a read-only question; show the read-only question in queue JSON/text inspection; verify with CLI integration tests on a real read-only temp file (flag removes it; a parked job answered `delete --all` finishes; wrong question kind refuses).
+- [x] 4.2 Update `docs/running-quickthorn.md` (delete and trash sections, queue command table) for the new flag, the resolve command, the read-only question and Windows network shares; verify by reading the rendered rows against the CLI `--help` output.
 
 ## 5. Desktop
 
-- [ ] 5.1 Add the read-only question card to the queue surfaces (auto-shown like the collision card, counted in attention, reachable from drawer and details) with Delete, Delete all read-only, Skip, Skip all read-only and Cancel, keyboard reachable, Esc dismisses without deciding, only available decisions shown; verify with vitest DOM tests for rendering, each answer's dispatched command, Cancel → `CancelJob`, and Esc.
+- [x] 5.1 Add the read-only question card to the queue surfaces (auto-shown like the collision card, counted in attention, reachable from drawer and details) with Delete, Delete all read-only, Skip, Skip all read-only and Cancel, keyboard reachable, Esc dismisses without deciding, only available decisions shown; verify with vitest DOM tests for rendering, each answer's dispatched command, Cancel → `CancelJob`, and Esc.
 
 ## 6. TUI
 

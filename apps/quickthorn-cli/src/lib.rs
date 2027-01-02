@@ -105,6 +105,7 @@ mod hotlist;
 mod managed;
 mod ops_matrix_bench;
 mod project_places;
+mod read_only_cli;
 mod settings_cli;
 mod shell_menu_cli;
 #[cfg(feature = "dev-fixtures")]
@@ -1986,12 +1987,10 @@ poll query group-status or cancel with folders.cancel using that same intent."
         /// populated directory is refused rather than emptied.
         #[arg(long)]
         recursive: bool,
-        /// Confirm the permanent delete. Without this, the command is
-        /// refused and nothing is deleted (task 7.3, os-trash spec) — the
-        /// same safety default `Shift+Delete` asks for interactively, made
-        /// explicit for a script.
-        #[arg(long)]
-        yes: bool,
+        // Flattened: clap then builds these outside this enum's large parse
+        // frame, which the CLI's tests run on a 2 MB test-thread stack.
+        #[command(flatten)]
+        consent: read_only_cli::DeleteConsent,
         #[command(flatten)]
         queue: QueueArgs,
     },
@@ -2229,6 +2228,8 @@ pub enum QueueAction {
         #[command(flatten)]
         at: QueueLocation,
     },
+    /// Answer the read-only question a permanent delete is parked on.
+    ResolveReadOnly(read_only_cli::ResolveReadOnlyArgs),
     /// Report what a killed process left in this queue.
     ///
     /// Opening the queue is itself the rollback: staging artefacts a killed
@@ -3194,10 +3195,11 @@ fn run_main_inner() -> Result<i32, CliError> {
         Commands::Delete {
             path,
             recursive,
-            yes,
+            consent,
             queue,
         } => {
-            let out = run_delete_queued(&path, recursive, yes, queue.options())?;
+            let read_only = read_only_cli::delete_policy(consent.delete_read_only);
+            let out = run_delete_queued(&path, recursive, consent.yes, read_only, queue.options())?;
             print!("{out}");
             Ok(())
         }
@@ -3481,7 +3483,8 @@ pub fn run_new_file(path: &Path) -> Result<(), CliError> {
 /// reason `recursive` already is one: this delete is permanent, so its
 /// confirmation gate belongs at this call site, not folded into `queue`.
 pub fn run_delete(path: &Path, recursive: bool, yes: bool) -> Result<(), CliError> {
-    run_delete_queued(path, recursive, yes, QueueOptions::default()).map(drop)
+    let read_only = quickthorn_api::ReadOnlyPolicy::Fail;
+    run_delete_queued(path, recursive, yes, read_only, QueueOptions::default()).map(drop)
 }
 
 /// Move `from` to `to`, on a queue that lives only for this command. See
@@ -13127,12 +13130,13 @@ impl QueueSession {
         &mut self,
         path: &Path,
         recursive: bool,
+        read_only: quickthorn_api::ReadOnlyPolicy,
         wait: bool,
     ) -> Result<JobId, CliError> {
         let submission = JobSubmission::Delete {
             targets: vec![wire_path(path)?],
             recursive,
-            read_only: quickthorn_api::ReadOnlyPolicy::Fail,
+            read_only,
         };
         self.run(submission, ConflictPolicy::Fail, wait)
             .map_err(|err| {
@@ -13470,12 +13474,7 @@ impl QueueSession {
                 failure.reason
             ));
         }
-        if let Some(decisions) = &info.decisions {
-            out.push_str(&format!(
-                "decisions={decisions:?} pending_failures={}\n",
-                info.pending_failure_count
-            ));
-        }
+        out.push_str(&read_only_cli::decision_lines(&info));
         if let Some(conflict) = &info.parked_on {
             out.push_str(&format!(
                 "conflict source={} target={} existing_is_dir={} existing_size={}\n",
@@ -14205,6 +14204,7 @@ pub fn run_delete_queued(
     path: &Path,
     recursive: bool,
     yes: bool,
+    read_only: quickthorn_api::ReadOnlyPolicy,
     queue: QueueOptions<'_>,
 ) -> Result<String, CliError> {
     if !yes {
@@ -14220,7 +14220,7 @@ pub fn run_delete_queued(
     }
     let mut session = QueueSession::open(queue.location)?;
     let wait = queue.waits();
-    let id = session.submit_delete(path, recursive, wait)?;
+    let id = session.submit_delete(path, recursive, read_only, wait)?;
     Ok(queued_line(id, wait))
 }
 
@@ -14426,6 +14426,7 @@ pub fn run_queue(action: QueueAction) -> Result<String, CliError> {
                 session.resolve_failure(JobId::new(job), decision.into(), generation)
             }
         }
+        QueueAction::ResolveReadOnly(args) => read_only_cli::resolve(args),
         QueueAction::Recover { resume, at } => {
             if resume {
                 QueueSession::open_for_queue_work(&at.queue, None)?.recover(true)
@@ -15288,9 +15289,10 @@ mod tests {
             Commands::Delete {
                 path,
                 recursive,
-                yes,
+                consent,
                 queue,
             } => {
+                assert!(!consent.delete_read_only);
                 assert_eq!(path, PathBuf::from("tree"));
                 assert!(recursive);
                 // Task 7.3: `--yes` is new and additive, exactly like
@@ -15300,7 +15302,7 @@ mod tests {
                 // parse failure) is the intended, documented consequence
                 // for a script that permanently deletes without updating.
                 assert!(
-                    !yes,
+                    !consent.yes,
                     "omitted --yes must default to unconfirmed, not silently confirmed"
                 );
                 assert!(queue.queue.is_none(), "no --queue means an ephemeral one");

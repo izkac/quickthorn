@@ -225,7 +225,7 @@ take an explicit `--settings-store`/`--keymap-store` pair for exactly this reaso
 | `quickthorn-cli read <PATH>` | Print `PATH`'s bytes to stdout |
 | `quickthorn-cli mkdir <PATH>` | Create **one** directory; the parent must exist |
 | `quickthorn-cli new-file <PATH>` | Create **one** empty file; the parent must exist; refuses if occupied |
-| `quickthorn-cli delete <PATH> [--recursive] --yes` | Delete a file, symlink, or directory permanently. Refused without `--yes` (see note below) |
+| `quickthorn-cli delete <PATH> [--recursive] --yes [--delete-read-only]` | Delete a file, symlink, or directory permanently. Refused without `--yes`; read-only items are kept unless `--delete-read-only` is given (see notes below) |
 | `quickthorn-cli trash <PATH>` | Move a path to the OS trash / recycle bin (recoverable) |
 | `quickthorn-cli rename <FROM> <TO> [--overwrite]` | Move an entry within one provider |
 
@@ -269,6 +269,23 @@ the desktop, core owns the policy; the TUI never reads the setting to decide whe
 Setting `quickthorn-cli settings set safety.confirm_permanent_delete false` still turns the refusal
 off everywhere at once, for users who prefer not to be asked.
 
+**Read-only files and folders are kept unless you say otherwise.** A one-shot `delete` leaves a
+read-only item in place, reports that it is read-only, and exits non-zero. Add
+`--delete-read-only` to remove such items too:
+
+```bash
+quickthorn-cli delete /tmp/demo --recursive --yes --delete-read-only
+```
+
+A permanent delete started from `file.delete_permanent` (or the no-trash part of `file.trash`,
+below) asks instead. The job waits on a read-only question that names the item and says whether it
+is a file or a folder; `queue show` prints it as a `read_only path=… kind=file|folder
+decisions=delete,skip` line. Answer it with `queue resolve-read-only <JOB> --decision delete|skip`:
+without `--all` the answer is for that item only and the job asks again at the next one, with
+`--all` it covers every later read-only item in the job. A job that skipped anything ends
+`CompletedWithErrors`. `queue cancel` stops the job instead. Answering a job that has no read-only
+question is refused, and so is a `--generation` that no longer matches.
+
 **`trash` asks too, by default, but answers to its own setting.** Since
 `confirm-trash-delete`, `file.trash` carries the same `confirmed` flag as
 `file.delete_permanent` and is gated by its own `[safety] confirm_trash`
@@ -283,9 +300,13 @@ a target whose provider cannot resolve an OS path (an archive member, most
 remote paths) always asks before trashing, because ADR-0029 sends exactly
 those targets through a permanent `VfsProvider::delete` instead of the OS
 trash — the refusal's reason names them and says so, and turning
-`confirm_trash` off does not silence that one. `Shift+Delete` (permanent
+`confirm_trash` off does not silence that one. On Windows the same applies to
+network shares, which have no Recycle Bin: a UNC path (`\\server\share\…`) or a folder on a
+mapped network drive is refused with the reason that it would be permanently deleted, and a
+confirmed `file.trash` deletes it permanently. Local drives keep the Recycle Bin. `Shift+Delete` (permanent
 delete) is unaffected by any of this. **`quickthorn-cli trash <PATH>` itself does
-not change**: like `copy`/`move`, it submits straight to the queue and never
+not change**: like `copy`/`move`, it submits straight to the queue, does not check for a
+network share, and never
 asks — the confirmation conversation above belongs to `file.trash` dispatch
 (`workspace exec`, the desktop, `quickthorn-tui`), not to this one-shot scripted
 path.
@@ -390,11 +411,12 @@ binary. It simulates a process that gave up partway, **not** an I/O error from t
 | `quickthorn-cli queue resolve-failure <JOB> --decision retry-elevated [--generation N] [--dry-run] [--expect-digest D] [--json] --queue DIR` | Review or retry the current parked step. |
 | `quickthorn-cli queue retry <JOB> --queue DIR [--dry-run] [--json]` | Retry a finished job's recorded failed items and wait for the new job |
 | `quickthorn-cli queue reveal <JOB> --source\|--destination [--pane left\|right] --queue DIR [--json]` | Print the folder and item that reveal would open for a finished job's first source or its destination counterpart |
-| `quickthorn-cli queue show <JOB> --queue DIR` | One job: state/progress, a folded `detail` line (`Query::TransferDetail`), parked collision or failure with available decisions, and a bounded failure window. Same subcommand as before — there is no `queue files` (or similar) |
+| `quickthorn-cli queue show <JOB> --queue DIR` | One job: state/progress, a folded `detail` line (`Query::TransferDetail`), parked collision, failure or read-only question with available decisions, and a bounded failure window. Same subcommand as before — there is no `queue files` (or similar) |
 | `quickthorn-cli queue pause \| resume \| cancel <JOB> --queue DIR` | Control one job |
 | `quickthorn-cli queue resolve <JOB> --decision D [--all] --queue DIR` | Settle a parked collision |
 | `quickthorn-cli queue resolve-named <JOB> --name NAME [--generation N] --queue DIR` | Answer one collision with the exact supplied basename; no `--all` |
 | `quickthorn-cli queue resolve-failure <JOB> --decision retry\|skip\|skip-all\|abort [--generation N] --queue DIR` | Answer the current parked failure; `skip-all` affects this job only |
+| `quickthorn-cli queue resolve-read-only <JOB> --decision delete\|skip [--all] [--generation N] [--json] --queue DIR` | Answer the read-only question a permanent delete is parked on; `--all` covers every later read-only item in this job |
 | `quickthorn-cli queue recover [--resume] --queue DIR` | Report what a killed run left; `--resume` restarts it |
 | `quickthorn-cli jobs speed-limit <JOB> <RATE\|off> --queue DIR [--json]` | Change the limit saved on an unfinished transfer before resuming the named queue |
 | `quickthorn-cli jobs errors <JOB> --queue DIR [--json]` | Read a page of recorded failures, including verification failure kinds |
@@ -563,8 +585,8 @@ unreachable folder exits with status 1 and one sentence on stderr. In a
 an optional `"pane":"left"` or `"right"`) opens the folder in the pane, puts the
 cursor on the item, and prints the same fields as a `revealed:` record.
 
-`resolve-named` and `resolve-failure` keep their process alive until the addressed
-job settles or parks again, then report its actual state. They do not resume
+`resolve-named`, `resolve-failure` and `resolve-read-only` keep their process alive until the
+addressed job settles or parks again, then report its actual state. They do not resume
 other recovered work. Names retain their whitespace and are validated by the
 selected provider. Failure choices and reasons come from `queue show` or the
 shared `Job` query; Retry can be unavailable after an ambiguous partial effect.
