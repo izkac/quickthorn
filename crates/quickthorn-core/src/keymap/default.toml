@@ -53,6 +53,15 @@ command = "panel.swap"
 chord = "Shift+F2"
 command = "panel.compare_dirs"
 
+# Total Commander's Brief and Full views.
+[[binding]]
+chord = "Ctrl+F1"
+command = "view.compact"
+
+[[binding]]
+chord = "Ctrl+F2"
+command = "view.details"
+
 # Total Commander's Thumbnails view chord.
 [[binding]]
 chord = "Ctrl+Shift+F1"
@@ -114,6 +123,10 @@ args = { pane = "right" }
 chord = "Ctrl+Left"
 command = "nav.open_in_other_pane"
 args = { pane = "left" }
+
+[[binding]]
+chord = "Ctrl+Up"
+command = "nav.open_in_new_tab"
 
 [[binding]]
 chord = "Ctrl+Equal"
@@ -375,6 +388,14 @@ command = "select.restore_previous"
 chord = "Ctrl+A"
 command = "select.all"
 
+[[binding]]
+chord = "Ctrl+Num +"
+command = "select.all"
+
+[[binding]]
+chord = "Ctrl+Num -"
+command = "select.clear"
+
 # ------------------------------------------------------------- file ops ---
 #
 # `F3` opens the internal viewer (`view.open`). Distinct from `Ctrl+F3`
@@ -436,6 +457,14 @@ command = "view.quick_toggle"
 [[binding]]
 chord = "F5"
 command = "file.copy"
+
+[[binding]]
+chord = "Shift+F5"
+command = "file.copy_same_folder"
+
+[[binding]]
+chord = "Alt+Enter"
+command = "file.properties"
 
 [[binding]]
 chord = "Ctrl+Shift+F5"

@@ -1717,9 +1717,12 @@ fn handle_query_core(
         Query::ParseTransferFilter { text, match_case } => {
             crate::transfer_filter::parse(&text, match_case).map(QueryResult::TransferFilter)
         }
-        Query::PrepareTransfer { operation } => workspace
+        Query::PrepareTransfer {
+            operation,
+            same_folder,
+        } => workspace
             .ok_or(CoreError::NoWorkspace)?
-            .prepare_transfer(operation)
+            .prepare_transfer_to(operation, same_folder)
             .map(QueryResult::TransferDraft),
         Query::PrepareRecordedTransfer {
             operation,

@@ -809,6 +809,14 @@ function Pane(props: {
               }}
               title={tab.locked ? `${paneRouteLabel(tab.route)} (locked)` : paneRouteLabel(tab.route)}
               data-testid={`pane-${props.pane.side}-tab-${tab.tab}`}
+              // Middle click closes the tab, as in Total Commander and browsers.
+              // The press is taken too, or Windows starts scrolling by mouse.
+              onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
+              onAuxClick={(event) => {
+                if (event.button !== 1 || props.pane.tabs.length < 2 || tab.locked) return;
+                event.preventDefault();
+                props.onCloseTab(tab.tab);
+              }}
               onContextMenu={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -5854,7 +5862,7 @@ function App(props: AppProps) {
     }
     // Opening a request only captures intent. Refreshing both panes here
     // competes with its destination check; accepted jobs have their own events.
-    if ((id === "file.copy" || id === "file.move") && coreCommands.transfers.state() != null) {
+    if ((id === "file.copy" || id === "file.copy_same_folder" || id === "file.move") && coreCommands.transfers.state() != null) {
       return;
     }
     if (id === "ui.quick_filter_open") {

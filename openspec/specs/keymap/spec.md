@@ -352,6 +352,13 @@ The default keymap SHALL bind `Ctrl+Equal` to `nav.match_other_pane`, `Alt+Num +
 - **WHEN** `Ctrl+Equal`, `Alt+Num +`, `Alt+Num -`, and `Num /` are resolved against the default keymap
 - **THEN** each resolves to its corresponding registered command id without unrecognized chord errors
 
+### Requirement: Remaining Total Commander file and view chords ship in the default keymap
+The default keymap SHALL bind `Alt+Enter` to `file.properties`, `Shift+F5` to `file.copy_same_folder`, `Ctrl+Up` to `nav.open_in_new_tab`, `Ctrl+Num +` to `select.all`, `Ctrl+Num -` to `select.clear`, `Ctrl+F1` to `view.compact` and `Ctrl+F2` to `view.details`. The terminal variant SHALL bind `Alt+Enter` to `ui.pane_details_open`, because a terminal has no system Properties window.
+
+#### Scenario: The chords resolve
+- **WHEN** these chords are resolved against the default keymap
+- **THEN** each yields the command named above, and the terminal variant yields `ui.pane_details_open` for `Alt+Enter`
+
 ### Requirement: Alt+Shift+Enter calculates all subfolder sizes
 The default keymap SHALL bind `Alt+Shift+Enter` to `select.calculate_all_dir_sizes`, the Total Commander chord for sizing every subfolder of the current panel. `select.clear_dir_sizes` SHALL ship without a default chord. The binding SHALL be covered by the default keymap snapshot.
 

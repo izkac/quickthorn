@@ -37,13 +37,13 @@ function fixture(options: { probe?: (v: {capture: number; destination: string}) 
     return null;
   }, async q => {
     queries.push(q);
-    if (typeof q !== "string" && "PrepareTransfer" in q) return { TransferDraft: { capture: ++capture, operation: q.PrepareTransfer.operation, count: 1, total_bytes: 13, destination: "/out", origin: { kind: "pane", pane: "left" } } };
+    if (typeof q !== "string" && "PrepareTransfer" in q) return { TransferDraft: { capture: ++capture, operation: q.PrepareTransfer.operation, count: 1, total_bytes: 13, destination: q.PrepareTransfer.same_folder ? "/src/notes.old.txt" : "/out", origin: { kind: "pane", pane: "left" } } };
     if (typeof q !== "string" && "ValidateTransfer" in q) { const v = q.ValidateTransfer; return { TransferValidation: options.probe ? await options.probe(v) : valid(v.capture, v.destination) }; }
     return { TransferReleased: { capture } };
   });
   const host = document.createElement("div"); document.body.append(host);
-  async function open() {
-    await gateway.execute("file.copy");
+  async function open(id = "file.copy") {
+    await gateway.execute(id);
     dispose = render(() => TransferRequestDialog({ requests: gateway.transfers }), host);
     await flush();
     const dialog = host.querySelector("dialog")!;
@@ -71,6 +71,13 @@ it("5.4 initial destination focus, native close lifecycle and source focus retur
   expect(f.gateway.transfers.state()).toBeNull();
   expect(document.activeElement).toBe(f.opener);
   expect(f.commands).toEqual([]);
+});
+
+it("Shift+F5 opens Copy on the file's own path with just its name selected", async () => {
+  const f = fixture(); const input = await f.open("file.copy_same_folder");
+  expect(f.commands).toEqual([]);
+  expect(input.value).toBe("/src/notes.old.txt");
+  expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("notes.old");
 });
 
 it("5.4 IME/repeat Enter cannot submit; ordinary Enter confirms once and closes", async () => {

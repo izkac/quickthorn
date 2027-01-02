@@ -252,10 +252,19 @@ impl App {
     }
 
     pub(super) fn open_transfer(&mut self, operation: TransferOperation) -> FeedOutcome {
+        self.open_transfer_to(operation, false)
+    }
+
+    /// `same_folder` starts from the source itself (Shift+F5).
+    pub(super) fn open_transfer_to(
+        &mut self,
+        operation: TransferOperation,
+        same_folder: bool,
+    ) -> FeedOutcome {
         self.dismiss_transfer();
         match self
             .shell
-            .with_workspace_mut(|ws, _| ws.prepare_transfer(operation))
+            .with_workspace_mut(|ws, _| ws.prepare_transfer_to(operation, same_folder))
         {
             Ok(draft) => {
                 self.transfer_owner = self.transfer_owner.wrapping_add(1);

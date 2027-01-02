@@ -70,6 +70,19 @@ fn fixture_kind(
     app.shell.with_workspace_mut(|current, _| *current = ws);
     (app, vfs, engine, tmp)
 }
+#[test]
+fn shift_f5_starts_with_the_source_itself() {
+    for (many, destination) in [(false, "/src/chosen"), (true, "/src")] {
+        let (mut app, _vfs, _engine, _tmp) = fixture_kind(false, many);
+        app.handle_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::SHIFT));
+        let dialog = app.transfer_dialog.as_ref().expect("copy dialog");
+        assert_eq!(dialog.draft.destination, destination);
+        assert_eq!(
+            dialog.draft.operation,
+            quickthorn_api::TransferOperation::Copy
+        );
+    }
+}
 fn press(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }

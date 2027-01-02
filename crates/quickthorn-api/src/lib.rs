@@ -2355,6 +2355,11 @@ pub enum Query {
     /// Replaces the workspace's one retained transfer capture. No provider I/O.
     PrepareTransfer {
         operation: TransferOperation,
+        /// Propose the source itself instead of the other pane's folder: one
+        /// item's own path, ready for a new name, or the pane's folder for
+        /// several items.
+        #[serde(default)]
+        same_folder: bool,
     },
     /// Freeze a bounded addressed or external source, without provider I/O.
     PrepareRecordedTransfer {

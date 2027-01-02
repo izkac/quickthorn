@@ -152,8 +152,8 @@ The desktop SHALL offer an expand control and keyboard shortcut for any Quick Vi
 - **AND** if the reader expanded it from the file list, the list is ready for keyboard input instead
 
 #### Scenario: Expand from the source listing
-- **WHEN** Quick View is open and the user presses Left Alt+Enter in the focused file list
-- **THEN** the desktop expands the mounted reader if the workspace keymap leaves the shortcut unbound
+- **WHEN** Quick View is open, the user has unbound Alt+Enter (by default Properties) and presses Left Alt+Enter in the focused file list
+- **THEN** the desktop expands the mounted reader
 - **AND** Right Alt and AltGr do not trigger this listing shortcut
 
 ### Requirement: Desktop document controls share a toolbar

@@ -1615,11 +1615,15 @@ impl App {
                     .shell
                     .with_workspace(|ws, _, _| trash_route::is_active_trash_route(ws)))
         {
-            return self.open_transfer(if id == "file.copy" {
+            let operation = if id == "file.copy" {
                 quickthorn_api::TransferOperation::Copy
             } else {
                 quickthorn_api::TransferOperation::Move
-            });
+            };
+            return self.open_transfer(operation);
+        }
+        if id == "file.copy_same_folder" {
+            return self.open_transfer_to(quickthorn_api::TransferOperation::Copy, true);
         }
         let empty_args = args.is_null() || args.as_object().is_some_and(serde_json::Map::is_empty);
         if empty_args {
@@ -14529,7 +14533,7 @@ impl App {
         }
         if let Some(status) = self.filename_search_status() {
             let suffix = if status.matched {
-                "Ctrl+Up/Down matches; Esc clears"
+                "Ctrl+Down next match; Esc clears"
             } else {
                 "No match; Backspace edits; Esc clears"
             };
@@ -14685,6 +14689,7 @@ fn changes_active_tab_or_pane(command_id: &str) -> bool {
             | "tab.next"
             | "tab.prev"
             | "tab.new"
+            | "nav.open_in_new_tab"
             | "tab.close"
             | "tab.activate"
     )

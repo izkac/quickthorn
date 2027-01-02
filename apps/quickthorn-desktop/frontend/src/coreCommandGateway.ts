@@ -157,6 +157,7 @@ export class CoreCommandGateway {
       }
       return this.transfers.open(id === "file.copy" ? "Copy" : "Move");
     }
+    if (id === "file.copy_same_folder") return this.transfers.open("Copy", true);
     return trackStarting(id, this.dispatch({ Execute: {
       id,
       // Execute's Value wire accepts arbitrary JSON, including invalid values

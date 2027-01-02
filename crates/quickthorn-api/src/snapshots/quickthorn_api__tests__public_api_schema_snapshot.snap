@@ -30474,6 +30474,11 @@ expression: rendered
               "properties": {
                 "operation": {
                   "$ref": "#/definitions/TransferOperation"
+                },
+                "same_folder": {
+                  "description": "Propose the source itself instead of the other pane's folder: one item's own path, ready for a new name, or the pane's folder for several items.",
+                  "default": false,
+                  "type": "boolean"
                 }
               }
             }

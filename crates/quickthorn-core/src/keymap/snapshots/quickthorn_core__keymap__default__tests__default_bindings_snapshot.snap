@@ -21,6 +21,7 @@ file.clipboard_copy -> Ctrl+C
 file.clipboard_cut -> Ctrl+X
 file.clipboard_paste -> Ctrl+V
 file.copy -> F5
+file.copy_same_folder -> Shift+F5
 file.create -> Shift+F4
 file.create_link -> Ctrl+Shift+F5
 file.delete_permanent -> Shift+Delete
@@ -30,6 +31,7 @@ file.mkdir -> F7
 file.move -> F6
 file.multi_rename.preview -> Ctrl+M
 file.pack -> Alt+F5
+file.properties -> Alt+Enter
 file.redo -> Ctrl+Shift+Z
 file.redo -> Ctrl+Y
 file.rename -> F2
@@ -46,6 +48,7 @@ nav.history_back -> Alt+Left
 nav.history_forward -> Alt+Right
 nav.history_list -> Alt+Down
 nav.match_other_pane -> Ctrl+Equal
+nav.open_in_new_tab -> Ctrl+Up
 nav.open_in_other_pane -> Ctrl+Left {"pane":"left"}
 nav.open_in_other_pane -> Ctrl+Right {"pane":"right"}
 nav.parent -> Backspace
@@ -61,7 +64,9 @@ panel.swap -> Ctrl+U
 panel.switch -> Tab
 panel.toggle_hidden -> Ctrl+H
 select.all -> Ctrl+A
+select.all -> Ctrl+Num +
 select.calculate_all_dir_sizes -> Alt+Shift+Enter
+select.clear -> Ctrl+Num -
 select.deselect_same_extension -> Alt+Num -
 select.invert -> Num *
 select.pattern -> Num +
@@ -99,6 +104,8 @@ ui.path_edit_open -> Ctrl+L
 ui.quick_filter_open -> Ctrl+F
 ui.quick_filter_open -> Ctrl+S
 ui.settings_open -> Ctrl+Comma
+view.compact -> Ctrl+F1
+view.details -> Ctrl+F2
 view.open -> F3
 view.quick_search_open -> Ctrl+Shift+F
 view.quick_toggle -> Ctrl+Q

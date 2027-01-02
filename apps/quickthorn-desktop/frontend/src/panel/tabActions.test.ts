@@ -55,6 +55,12 @@ describe("opaque tab command mapping", () => {
 });
 
 describe("Pane tab controls", () => {
+  it("closes a tab on middle click, except the last or a locked one", () => {
+    const tab = tagWithClass("tabstrip__tab");
+    expect(tab).toContain("event.button !== 1 || props.pane.tabs.length < 2 || tab.locked");
+    expect(tab).toContain("props.onCloseTab(tab.tab)");
+  });
+
   it("renders the label as a named native button with opaque activation", () => {
     const label = tagWithClass("tabstrip__label");
 

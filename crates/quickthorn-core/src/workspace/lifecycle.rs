@@ -58,13 +58,7 @@ impl Workspace {
         self.new_tab(side)?;
         let index = self.column(side).active_index();
         if let Err(error) = self.navigate_route_tab(side, index, closed.route, HistoryMode::Push) {
-            let id = self.column(side).active().id();
-            self.column_mut(side).close_tab(index)?;
-            self.last_compare_notice = None;
-            self.prune_unused_git_revisions();
-            self.prune_unused_archive_mounts();
-            self.forget_tab_state(id);
-            self.sync_folder_tree_follow();
+            self.discard_failed_tab(side, index)?;
             return Err(error);
         }
         if let Some(name) = closed.cursor_name {
@@ -77,6 +71,19 @@ impl Workspace {
             }
         }
         self.set_active_side(side);
+        Ok(())
+    }
+
+    /// Remove the tab just opened at `index` because its folder could not be
+    /// opened. Not a user close, so nothing is remembered for reopening.
+    pub(super) fn discard_failed_tab(&mut self, side: PaneSide, index: usize) -> Result<()> {
+        let id = self.column(side).active().id();
+        self.column_mut(side).close_tab(index)?;
+        self.last_compare_notice = None;
+        self.prune_unused_git_revisions();
+        self.prune_unused_archive_mounts();
+        self.forget_tab_state(id);
+        self.sync_folder_tree_follow();
         Ok(())
     }
 

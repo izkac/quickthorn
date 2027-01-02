@@ -79,7 +79,7 @@ nothing while a dialog or menu is open.
 With a file list focused, type the start of a filename to jump to it. This
 moves the cursor and keeps your marks and filter. After a one-second pause,
 your next character starts a new prefix. Backspace edits it and Escape clears it. Ctrl+Down and
-Ctrl+Up cycle matching names. Explicitly assigned shortcuts still win. To
+Ctrl+Up cycle matching names; after that pause Ctrl+Up opens a new tab again. Explicitly assigned shortcuts still win. To
 incrementally narrow the list as you type (like Total Commander's quick filter),
 hold **Right Alt** (or **Ctrl+Alt**) + a letter, or press **Ctrl+S** (or **Ctrl+F**
 in the default preset). In Settings > Keymap, Filename quick search can use plain
@@ -108,12 +108,14 @@ this Linux host. Quickthorn does not execute Windows scripts on POSIX, does not 
 a shell for an empty shebang, and does not concatenate a command string. Success
 means the OS accepted the handoff, not that a window appeared.
 
-**Ctrl+T** / **Ctrl+W** open and close tabs. **Ctrl+U** swaps panes.
+**Ctrl+T** / **Ctrl+W** open and close tabs; a middle click on a tab closes it
+too. **Ctrl+Up** opens the folder or archive under the cursor in a new tab.
+**Ctrl+U** swaps panes.
 **Ctrl+=** (`Ctrl+Equal`) opens the active pane's folder in the inactive pane
 without changing focus. **Ctrl+Left** / **Ctrl+Right** open the directory under
-the cursor in the other pane. **Alt+F1** / **Alt+F2** open the locations / drive
+the cursor in the other pane, or the current folder when the cursor is on a file. **Alt+F1** / **Alt+F2** open the locations / drive
 menu for the left / right pane. Each tab keeps the sort order you choose as you navigate between
-folders. **Ctrl+R** refreshes the active pane and keeps its current sort order.
+folders. **Ctrl+R** refreshes the active pane and keeps its sort order, cursor and marks.
 Changes made by other programs appear on their own. On Windows drives inside WSL
 (`/mnt/c`) that can take a few seconds, because Quickthorn has to look for them there.
 **Ctrl+D** opens your favorites (Total Commander's directory hotlist), and
@@ -2671,8 +2673,8 @@ to cancel active comparison work.
   Thumbnails and image columns stay empty for such files. Linux does not mark
   them, so Quickthorn cannot tell them apart there.
   **Ctrl+Shift+Q** or the expand icon fills the Quickthorn window with the current
-  preview. **Left Alt+Enter** expands it directly from the file list if that
-  shortcut is unassigned. **Alt+Enter** toggles its size in the preview.
+  preview. **Alt+Enter** toggles its size while the preview has the keyboard; in
+  the file list it opens Properties.
   **Esc** returns to the split with the same file and mode, and puts the
   keyboard back where it was: in the preview or in the file list. An active
   search field takes the first Esc. To jump in a PDF or table, edit **Page** or **Row**

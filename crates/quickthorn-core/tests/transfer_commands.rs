@@ -161,6 +161,37 @@ fn confirmed_copy_move_use_one_exact_job_and_consume_capture() {
         assert_eq!(engine.jobs().len(), 1);
     }
 }
+/// Total Commander's Shift+F5: the proposal is the item's own path, which is
+/// refused as it stands and copies under any new name beside it.
+#[test]
+fn same_folder_copy_proposes_the_source_and_takes_a_new_name() {
+    let (mut ws, vfs, engine, _tmp) = fixture(false);
+    let draft = query(
+        &mut ws,
+        json!({"PrepareTransfer":{"operation":"Copy","same_folder":true}}),
+    )["TransferDraft"]
+        .clone();
+    assert_eq!(draft["destination"], "/src/a");
+    let confirm = |destination: &str| json!({"ConfirmTransfer":{"capture":draft["capture"],"destination":destination,"interpretation":"ExactPath"}});
+    let same = serde_json::to_value(command(&mut ws, confirm("/src/a")).expect("typed refusal"))
+        .expect("result");
+    assert_eq!(
+        same["TransferConfirmation"]["validation"]["refusal"],
+        "SameSource"
+    );
+    let result = serde_json::to_value(command(&mut ws, confirm("/src/b")).expect("confirm"))
+        .expect("result");
+    let id =
+        quickthorn_api::JobId::new(result["TransferConfirmation"]["job"].as_u64().expect("job"));
+    assert_eq!(
+        settle(&engine, id).state,
+        quickthorn_api::JobState::Completed
+    );
+    for name in ["/src/a", "/src/b"] {
+        assert!(vfs.metadata(&path(name)).is_ok(), "{name}");
+    }
+}
+
 #[test]
 fn confirmation_refuses_changed_interpretation_invalid_and_released_without_jobs() {
     let (mut ws, _, engine, _tmp) = fixture(false);

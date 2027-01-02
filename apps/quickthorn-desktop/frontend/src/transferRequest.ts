@@ -14,6 +14,8 @@ export interface TransferRequestLifecycle {
 export interface TransferRequestState {
   owner: number;
   operation: TransferOperation;
+  /** Shift+F5: the field starts with the source itself, ready for a new name. */
+  sameFolder?: boolean;
   draft?: TransferDraft;
   destination: string;
   revision: number;
@@ -71,7 +73,7 @@ export class TransferRequests {
     this.#dynamic = new DynamicTargetPreview(query, intent => send({ Execute: { id: "folders.cancel", args: { intent } } }));
   }
 
-  async open(operation: TransferOperation): Promise<null> {
+  async open(operation: TransferOperation, sameFolder = false): Promise<null> {
     const previous = this.state();
     this.dismiss();
     clearTimeout(this.#retry);
@@ -80,10 +82,10 @@ export class TransferRequests {
       void this.query({ ReleaseTransfer: { capture: previous.draft.capture } }).catch(() => undefined);
     }
     const owner = ++this.#owner;
-    this.#set({ owner, operation, destination: "", revision: 0, confirming: false, accepted: false, optionsLoading: true });
+    this.#set({ owner, operation, sameFolder, destination: "", revision: 0, confirming: false, accepted: false, optionsLoading: true });
     try {
       // Enqueued immediately, before another workspace command can change the chosen set.
-      const result = await this.capture(() => this.query({ PrepareTransfer: { operation } }));
+      const result = await this.capture(() => this.query({ PrepareTransfer: { operation, ...(sameFolder ? { same_folder: true } : {}) } }));
       if (typeof result === "string" || !("TransferDraft" in result)) throw new Error("Transfer preparation did not return a draft.");
       const draft = result.TransferDraft;
       if (this.state()?.owner !== owner) {

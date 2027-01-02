@@ -77,6 +77,16 @@ mod tests {
             );
         }
 
+        /// The terminal has no system Properties window to open.
+        #[test]
+        fn terminal_variant_shows_pane_details_on_alt_enter() {
+            let keymap = default_keymap_with_terminal().expect("load");
+            assert_eq!(
+                command_id(&resolve_one(&keymap, "Alt+Enter")),
+                "ui.pane_details_open"
+            );
+        }
+
         #[test]
         fn terminal_variant_preserves_ctrl_z_global_undo() {
             let keymap = default_keymap_with_terminal().expect("load");

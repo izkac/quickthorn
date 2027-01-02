@@ -865,6 +865,9 @@ fn attach_handlers(registry: &mut Registry<Workspace>) -> Result<()> {
         CommandId::new("nav.open_in_other_pane"),
         |ws, args: PaneArgs| ws.open_in_other_pane(args.pane),
     )?;
+    registry.attach_handler::<NoArgs, _>(CommandId::new("nav.open_in_new_tab"), |ws, NoArgs| {
+        ws.open_in_new_tab()
+    })?;
     registry
         .attach_handler::<NoArgs, _>(CommandId::new("nav.match_other_pane"), |ws, NoArgs| {
             ws.match_other_pane()
@@ -1996,7 +1999,13 @@ fn attach_handlers(registry: &mut Registry<Workspace>) -> Result<()> {
     // Open With's *handoff* precondition, refused as
     // `SystemOpenPathUnsupported` by `Workspace::prepare_file_tool`, and a
     // Properties dialog over a VFS-only entry is legitimate.
-    for id in ["file.properties", "file.open_with", "file.system_menu"] {
+    // `file.copy_same_folder` opens the Copy dialog the same way.
+    for id in [
+        "file.properties",
+        "file.open_with",
+        "file.system_menu",
+        "file.copy_same_folder",
+    ] {
         registry.attach_handler::<NoArgs, _>(CommandId::new(id), |ws, NoArgs| {
             // `Unchanged`: these two open a dialog over the chosen set and
             // write no clipboard offer at all, so the owned Cut offer (if
@@ -4245,7 +4254,12 @@ mod tests {
     /// context it validates is the same chosen set the handoff exports.
     #[test]
     fn dispatching_file_tool_entry_points_succeeds_without_mutating_path_tabs_or_hotlist() {
-        for id in ["file.properties", "file.open_with", "file.system_menu"] {
+        for id in [
+            "file.properties",
+            "file.open_with",
+            "file.system_menu",
+            "file.copy_same_folder",
+        ] {
             let registry = build_registry().expect("registry must build");
             let vfs = FakeVfs::builder().dir("/a").dir("/a/b").build();
             let mut ws = workspace(

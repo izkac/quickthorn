@@ -15,7 +15,7 @@ it("initial loading offers no file source until its rows are revealed", () => {
   expect(renderedFileSource("right")).toEqual(source);
 });
 
-it.each(["file.copy", "file.delete", "file.activate", "file.rename", "cursor.down", "select.all", "nav.enter", "nav.open_in_other_pane"])("initial loading refuses %s before dispatch", async id => {
+it.each(["file.copy", "file.delete", "file.activate", "file.rename", "cursor.down", "select.all", "nav.enter", "nav.open_in_other_pane", "nav.open_in_new_tab"])("initial loading refuses %s before dispatch", async id => {
   const next = vi.fn(async () => false);
   const explain = vi.fn();
   expect(await guardInitialReadDispatch(() => true, explain, next)(id)).toBe(true);

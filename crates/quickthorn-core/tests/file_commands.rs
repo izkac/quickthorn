@@ -450,6 +450,8 @@ const READ_ONLY_FILE_COMMANDS: &[&str] = &[
     "file.properties",
     "file.open_with",
     "file.system_menu",
+    // The same for the Copy dialog, which starts from `Query::PrepareTransfer`.
+    "file.copy_same_folder",
 ];
 
 /// The `file.*` commands that are read-only in exactly the same sense as
@@ -2027,7 +2029,7 @@ fn no_read_only_file_command_lacks_an_implementation() {
                     "and must name the directory those basenames are relative to"
                 );
             }
-            "file.properties" | "file.open_with" | "file.system_menu" => {
+            "file.properties" | "file.open_with" | "file.system_menu" | "file.copy_same_folder" => {
                 // These answer with no value — the shell opens the dialog
                 // and then addresses `Command::PrepareFileTool` itself. What
                 // they produce is a DECISION about core context: the chosen set

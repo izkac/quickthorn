@@ -919,6 +919,7 @@ pub(super) struct RecoveryArrival {
 /// `NewestFile` is a favorite preset's arrival landing (favorite-places
 /// Decision 6): the newest visible file once the listing has completed, else
 /// `FirstRow`; a failed or cancelled listing drops it.
+#[derive(Clone)]
 pub(super) enum PendingCursor {
     Name(String),
     FirstRow,
@@ -978,6 +979,37 @@ impl FileTab {
                 Vec::new()
             },
         );
+    }
+
+    /// The cursor row and the marks by name, for [`Self::restore_place`].
+    /// A place still waiting for its listing is handed on, so refreshing
+    /// twice in a row loses nothing.
+    pub(super) fn place(&self) -> (Option<PendingCursor>, Vec<String>) {
+        let cursor = match (&self.pending_cursor, self.cursor_row_within_epoch()) {
+            (Some(pending @ PendingCursor::Name(_)), _) => Some(pending.clone()),
+            (_, row) => row.map(|row| PendingCursor::Name(row.name)),
+        };
+        let marks = self.pending_selected_names.clone().unwrap_or_else(|| {
+            let ids: Vec<_> = self.selection.iter().copied().collect();
+            self.rows_within_epoch(&ids)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|row| row.name)
+                .collect()
+        });
+        (cursor, marks)
+    }
+
+    /// Put a refreshed listing's cursor and marks back once it settles. Names
+    /// that are gone are dropped. Unlike [`Self::set_pending_rebind`] there
+    /// is no limit on the marks: nothing is written to disk.
+    pub(super) fn restore_place(&mut self, (cursor, marks): (Option<PendingCursor>, Vec<String>)) {
+        if cursor.is_some() {
+            self.pending_cursor = cursor;
+        }
+        if !marks.is_empty() {
+            self.pending_selected_names = Some(marks);
+        }
     }
 
     /// Queue a navigation cursor landing for after the listing settles —
