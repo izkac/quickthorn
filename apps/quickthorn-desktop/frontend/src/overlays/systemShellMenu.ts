@@ -18,6 +18,8 @@ export interface DesktopShellMenuRequest {
   extended_verbs: boolean;
   dark_mode: boolean;
   keyboard: boolean;
+  /** The right button that opened the menu is still down. */
+  right_button_held?: boolean;
   quickthorn_items?: QuickthornMenuEntry[];
 }
 

@@ -835,6 +835,12 @@ executable path/name and is not shell-parsed,
 | `ui.density` | `compact` \| `default` \| `comfortable` | `default` | Desktop row height — 22/27/33px (workspace-pane-redesign denser defaults; the three IDs are unchanged from ADR-0072), independent of icon size |
 | `ui.folder_tree` | `off` \| `shared` \| `per_pane` | `off` | Shows one folder tree for both panes or a tree beside each pane. Quickthorn reads the ancestors needed to reveal the current folder and loads the other branches on demand. |
 | `ui.mouse_back_button` | `previous` \| `parent` | `previous` | Where the back button on the side of the mouse goes in the desktop panes: the folder shown before (`nav.history_back`) or one folder up (`nav.parent`). The forward button always runs `nav.history_forward` |
+| `ui.right_click_selects` | `true` \| `false` | `false` | Desktop panes: right-click marks a file, a right-button drag marks a range, and holding the button for half a second opens the Explorer menu (Quickthorn's on macOS and Linux). Overrides `ui.context_menu` for the plain right button |
+| `ui.keep_marks` | `true` \| `false` | `false` | Desktop panes: Escape and a click on empty space keep the marks |
+| `ui.confirm_drop` | `true` \| `false` | `false` | Desktop: ask before files dropped on a pane are copied or moved |
+| `ui.rename_selects_extension` | `true` \| `false` | `false` | Desktop: renaming in the list starts with the extension selected too |
+| `ui.exact_sizes` | `true` \| `false` | `false` | Desktop: the Size column shows full byte counts |
+| `ui.folder_brackets` | `true` \| `false` | `false` | Desktop: folder names are shown as `[name]` |
 | `clipboard.clear_after` | `off` \| `30s` \| `1m` \| `5m` | `off` | Clears a copy made in the desktop app after this time or when the app closes, unless something replaced it |
 | `clipboard.skip_history` | `true` \| `false` | `false` | Marks desktop copies as private, for Windows clipboard history and the clipboard managers that follow such marks |
 | `updates.check` | `true` \| `false` | `true` | The desktop app asks GitHub at most once a day for the latest release and shows a note when it is newer. `false` never asks by itself; `ui.check_updates` and `quickthorn-cli updates check` still do |
@@ -843,7 +849,7 @@ executable path/name and is not shell-parsed,
 | `ui.pane_split_percent` | integer, inclusive `25`–`75` | `50` | Desktop pane geometry; persisted when a splitter interaction completes (drag, keyboard, or a double-click reset to 50) |
 | `ui.column_widths` | `<ext>,<size>,<modified>` CSS px, each inclusive `24`–`640` (`[ui.column_widths]` table in the file) | absent (`auto`: the desktop's width-adaptive defaults) | Desktop listing Ext/Size/Modified widths for both panes; persisted when a header column-edge drag completes |
 | `keymap.preset` | `quickthorn-default` \| `vanilla-tc` | `quickthorn-default` | Keymap composition's preset layer |
-| `keymap.quick_search` | `typing` \| `ctrl_alt` \| `off` | `typing` | Filename type-to-jump in desktop and TUI file lists |
+| `keymap.quick_search` | `typing` \| `ctrl_alt` \| `off` \| `command_line` | `typing` | Filename type-to-jump in desktop and TUI file lists. `command_line` sends plain typing to the command line instead |
 | `tools.editor` | executable path/name; empty means automatic resolution | empty string (`""`) | `resolve_editor_command()`: attached setting, `VISUAL`, `EDITOR`, then Windows `notepad.exe`, macOS `open -e`, or Linux `xdg-open` — **not** consulted by `quickthorn-cli edit` (see the note in §2) |
 | `tools.editor_line_args` | nonempty JSON array of argument strings, or `null` to clear | unset | Opens a Find hit at its match in an attached workspace. Each item expands into one argument. See [External editor](#external-editor-phase-6-slice-6d--clicore) |
 | `viewer.default_mode` | `auto` \| `text` \| `hex` | `auto` | `view.open`'s mode, only when the command's own call omits one (an explicit mode always wins) — **not** consulted by `quickthorn-cli view` (see the note in §2) |
@@ -919,7 +925,7 @@ optional `pane`/`tab`/`source_id` fences. It moves the cursor in the visible
 sorted view without changing marks or filtering. Prefixes are at most 256 UTF-8
 bytes and expire after one second. Desktop/TUI plain typing is the default;
 `quickthorn-cli settings set keymap.quick_search ctrl_alt` selects Ctrl+Alt typing,
-and `off` disables the input route. Backspace/Escape edit an active prefix;
+`off` disables the input route, and `command_line` types into the command line. Backspace/Escape edit an active prefix;
 unbound Ctrl+Up/Down cycles matches. Explicit bindings and editable/modal/IME
 input retain ownership. Quick View's Ctrl+Shift+F searches preview contents.
 

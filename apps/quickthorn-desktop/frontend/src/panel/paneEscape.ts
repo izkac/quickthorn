@@ -19,12 +19,14 @@ export interface PaneEscapeState {
   jumpActive: boolean;
   /** Core's mark count for the tab; null while unknown. */
   selectedCount: number | null;
+  /** `ui.keep_marks`: Escape leaves the marks alone. */
+  keepMarks?: boolean;
 }
 
 export function paneEscapeAction(state: PaneEscapeState): PaneEscapeAction {
   if (state.filterBarOpen && state.filterText.length === 0) return "closeFilterBar";
   if (state.jumpActive) return "clearJump";
   if (state.filterText.length > 0) return "clearFilter";
-  if ((state.selectedCount ?? 0) > 0) return "clearSelection";
+  if (!state.keepMarks && (state.selectedCount ?? 0) > 0) return "clearSelection";
   return null;
 }

@@ -44,6 +44,20 @@ context_menu = "quickthorn"         # quickthorn | system
 # "previous" goes to the folder you were in before; "parent" goes up one folder.
 # The forward button always goes forward again through the folders you went back from.
 mouse_back_button = "previous"  # previous | parent
+# true marks files with the right mouse button, as in Total Commander: click a
+# file to mark it, or drag over several. Holding the button opens the Windows
+# Explorer menu (Quickthorn's own menu on macOS and Linux). Desktop app only.
+right_click_selects = false
+# true shows file sizes in full bytes instead of rounded KB, MB and GB.
+exact_sizes = false
+# true shows folder names in square brackets, like [Documents].
+folder_brackets = false
+# true asks before files dropped with the mouse are copied or moved.
+confirm_drop = false
+# true keeps files marked when you press Escape or click empty space.
+keep_marks = false
+# true starts an in-place rename with the extension selected as well.
+rename_selects_extension = false
 density = "default"           # compact | default | comfortable
 # Row-icon size, independent of density: the icon is clamped inside
 # whatever row box the density picked, so this never changes row height.
@@ -88,7 +102,7 @@ default_column_set = "default" # default | media | permissions | git
 # modified = 128
 
 [keymap]
-quick_search = "typing" # typing | ctrl_alt | off; moves the cursor without filtering
+quick_search = "typing" # typing | ctrl_alt | off | command_line; moves the cursor without filtering
 preset = "quickthorn-default"
 
 [tools]

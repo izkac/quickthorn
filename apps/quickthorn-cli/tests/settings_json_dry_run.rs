@@ -411,6 +411,38 @@ fn automatic_folder_views_are_opt_in_and_preview_does_not_write() {
 }
 
 #[test]
+fn total_commander_switches_preview_save_and_validate() {
+    for key in [
+        "right_click_selects",
+        "exact_sizes",
+        "folder_brackets",
+        "confirm_drop",
+        "keep_marks",
+        "rename_selects_extension",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let store = dir.path().join("settings.toml");
+        let field = &format!("ui.{key}");
+
+        success(settings(
+            &store,
+            &["set", field, "true", "--dry-run", "--json"],
+        ));
+        assert!(!store.exists());
+        assert!(!settings(&store, &["set", field, "sometimes"])
+            .status
+            .success());
+        assert!(!store.exists());
+
+        for (value, enabled) in [("true", true), ("false", false)] {
+            success(settings(&store, &["set", field, value, "--json"]));
+            let shown = success(settings(&store, &["show", "--json"]));
+            assert_eq!(shown["ui"][key], enabled, "{field}");
+        }
+    }
+}
+
+#[test]
 fn mouse_back_button_previews_saves_and_validates() {
     let dir = tempfile::tempdir().unwrap();
     let store = dir.path().join("settings.toml");

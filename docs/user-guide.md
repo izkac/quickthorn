@@ -161,6 +161,17 @@ live command registry, so a binding changed in Settings appears the next time
 the menu opens. Use Arrow keys, **Home**, **End**, **Enter** / **Space**, and
 **Escape**; keyboard dismissal returns focus to the originating file list.
 
+Coming from Total Commander? **Settings → Total Commander** has a switch for each
+default that differs, and **Turn all on** sets them together. With **Mark files
+with the right mouse button** (`ui.right_click_selects`), a right-click marks or
+unmarks the file, dragging with the right button does the same to every row you
+pass, and holding the button for half a second opens the Windows Explorer menu
+(Quickthorn's own menu on macOS and Linux). **Shift+Right-click** opens Quickthorn's
+menu. The other switches use Total Commander's shortcuts, send typed letters to
+the command line, keep marks on **Esc** and empty clicks, ask before drag and drop,
+select the extension when renaming, open a new file in the editor, show sizes in
+bytes and put folder names in brackets.
+
 Click blank space in a pane — below the last row, or anywhere in an empty
 folder — to make that pane active and clear its marks. The cursor stays where it
 was. To open the **folder menu**, click **⋯** beside Refresh in either pane.

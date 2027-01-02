@@ -15256,9 +15256,13 @@ expression: rendered
     "id": "select.range_to",
     "args_schema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "description": "`select.range_to`'s pointer-modifier arguments. `additive` defaults to false so a frontend may send only the target index for ordinary Shift replace behavior.",
+      "description": "`select.range_to`'s pointer-modifier arguments. `additive` defaults to false so a frontend may send only the target index for ordinary Shift replace behavior. `deselect` unmarks the range instead and leaves every other mark alone (a right-button drag that started on a marked row).",
       "properties": {
         "additive": {
+          "default": false,
+          "type": "boolean"
+        },
+        "deselect": {
           "default": false,
           "type": "boolean"
         },

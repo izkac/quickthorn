@@ -819,7 +819,10 @@ fn handle_show_popup(
             },
         });
         let params_opt = tpm_params.as_ref().map(|p| p as *const TPMPARAMS);
-        let flags = (TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN).0;
+        let mut flags = (TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN).0;
+        if !options.right_button_held {
+            flags |= TPM_RIGHTBUTTON.0;
+        }
         // With TPM_RETURNCMD, TrackPopupMenuEx returns the selected menu item ID
         // directly in the BOOL wrapper's inner i32 (0 when cancelled).
         let raw: BOOL = TrackPopupMenuEx(menu.0, flags, anchor.x, anchor.y, hwnd, params_opt);

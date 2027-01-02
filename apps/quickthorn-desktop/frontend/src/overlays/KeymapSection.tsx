@@ -283,6 +283,7 @@ export function KeymapSection(props: KeymapSectionProps) {
           <option value="" disabled hidden>Loading…</option>
           <option value="typing">Plain typing</option>
           <option value="ctrl_alt">Ctrl+Alt typing</option>
+          <option value="command_line">Types into the command line</option>
           <option value="off">Off</option>
         </select>
       </label>

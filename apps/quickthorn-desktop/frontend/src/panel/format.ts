@@ -4,6 +4,9 @@
  * these helpers rather than drifting into two conventions.
  */
 import type { Row } from "../generated/api";
+import { tcCompat } from "../tcCompat";
+
+const wholeNumber = new Intl.NumberFormat();
 
 /**
  * Format a byte count for the size column.
@@ -19,7 +22,7 @@ export function formatSize(row: Row): string {
   if (row.is_dir && row.dir_size_computed !== true) {
     return "—";
   }
-  return formatBytes(row.size);
+  return tcCompat().exact_sizes ? wholeNumber.format(row.size) : formatBytes(row.size);
 }
 
 export function formatBytes(bytes: number): string {

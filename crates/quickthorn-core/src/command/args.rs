@@ -228,12 +228,15 @@ pub use quickthorn_api::CursorToArgs;
 
 /// `select.range_to`'s pointer-modifier arguments. `additive` defaults to
 /// false so a frontend may send only the target index for ordinary Shift
-/// replace behavior.
+/// replace behavior. `deselect` unmarks the range instead and leaves every
+/// other mark alone (a right-button drag that started on a marked row).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SelectRangeToArgs {
     pub index: u64,
     #[serde(default)]
     pub additive: bool,
+    #[serde(default)]
+    pub deselect: bool,
 }
 
 /// `select.toggle_at`'s argument: a position in the active tab's current
@@ -747,6 +750,7 @@ mod tests {
         }))
         .expect("explicit additive args");
         assert!(additive.additive);
+        assert!(!additive.deselect, "omitted deselect must mark the range");
 
         let schema = schemars::schema_for!(SelectRangeToArgs);
         let schema = serde_json::to_value(schema).expect("schema serializes");

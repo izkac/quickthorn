@@ -47,6 +47,18 @@ describe("native drag gesture", () => {
     expect(deps.accepted).toHaveBeenCalledWith(9);
     expect(deps.finish).toHaveBeenCalledWith(8, true);
   });
+  it("releases the source before asking, and imports only after Yes", async () => {
+    for (const answer of [false, true]) {
+      const {deps} = fixture();
+      const confirm = vi.fn(async () => { expect(deps.importFiles).not.toHaveBeenCalled(); return answer; });
+      const drag = new NativeDragController({...deps, confirm});
+      const event = {id: 8, kind: "drop" as const, x: 1, y: 2, withinQuickthorn: false, sourcePane: null, shift: false, ctrl: false, paths: ["/a"]};
+      await drag.event(event, {pane: "right", tab: 2, path: "/target"});
+      expect(deps.finish).toHaveBeenCalledExactlyOnceWith(8, true);
+      expect(deps.importFiles).toHaveBeenCalledTimes(answer ? 1 : 0);
+      expect(deps.message).not.toHaveBeenCalled();
+    }
+  });
   it("ignores ended gestures and old terminal callbacks after a newer hover", async () => {
     const {deps, drag} = fixture();
     const old = {id: 4, kind: "over" as const, x: 1, y: 2, withinQuickthorn: false, sourcePane: null, shift: false, ctrl: false};

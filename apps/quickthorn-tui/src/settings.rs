@@ -939,7 +939,8 @@ impl SettingsScreen {
         self.edits.quick_search = Some(match current {
             QuickSearchMode::Typing => QuickSearchMode::CtrlAlt,
             QuickSearchMode::CtrlAlt => QuickSearchMode::Off,
-            QuickSearchMode::Off => QuickSearchMode::Typing,
+            QuickSearchMode::Off => QuickSearchMode::CommandLine,
+            QuickSearchMode::CommandLine => QuickSearchMode::Typing,
         });
         self.saved = false;
         self.save_error = None;
@@ -1306,6 +1307,7 @@ fn keymap_fields(
                 quickthorn_api::QuickSearchMode::Typing => "Plain typing",
                 quickthorn_api::QuickSearchMode::CtrlAlt => "Ctrl+Alt typing",
                 quickthorn_api::QuickSearchMode::Off => "Off",
+                quickthorn_api::QuickSearchMode::CommandLine => "Types into the command line",
             }
             .into(),
             note: "Moves cursor; keeps marks and filter",

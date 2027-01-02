@@ -140,6 +140,10 @@ pub struct ShellMenuOptions {
     pub dark_mode: bool,
     /// Opened from keyboard (preselect first item for arrow/accelerator nav).
     pub keyboard: bool,
+    /// Opened while the right button is still down. Only the left button then
+    /// picks an item, so letting go of the right button cannot run a command.
+    #[serde(default)]
+    pub right_button_held: bool,
     /// Optional Quickthorn commands inserted at the top of the native menu above a
     /// separator (used when Windows Explorer is the default right-click menu).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -45,6 +45,7 @@ import {
   visibleFilterText,
 } from "./fedPaneRestrictions";
 import { paneEscapeAction } from "./paneEscape";
+import { tcCompat } from "../tcCompat";
 import { createFilePanelForcedRefreshEffect } from "./filePanelForcedRefresh";
 import {
   cloneForwardedKeyEvent,
@@ -84,6 +85,7 @@ import type { FolderContextMenuIntent } from "../context-menu/folderContextMenu"
 import { registerPageRows, registerVerticalStep } from "./viewports";
 import { columnCellText, columnSetLabel, gridColumnsFor, gridPlacement, thumbnailKey, thumbnailUrl, tileGeometry } from "./thumbnailGrid";
 import { SelectionPreview, registerSelectionPreview, selectionIntent, type SelectionIntent } from "./selectionPreview";
+import { createRightButtonSelect } from "./rightButtonSelect";
 import {
   absolutePreview,
   previewAccountsFor,
@@ -307,6 +309,9 @@ export interface FilePanelProps {
    *  Menu/Shift+F10 open the native Explorer menu on release while Shift+Right-click
    *  and Ctrl+Shift+F10 open Quickthorn's HTML menu. */
   defaultSystemContextMenu?: boolean;
+  /** `ui.right_click_selects`: a right click or drag marks rows, and holding the
+   *  button opens the menu a plain right-click would open. */
+  rightClickSelects?: boolean;
   /** Plain click on blank pane space: the shell activates the pane and clears marks. */
   onBackgroundClick: () => void;
   /** Escape in the list with nothing transient left to close: clear the marks (UX-13). */
@@ -1339,17 +1344,45 @@ export function FilePanel(props: FilePanelProps) {
     if (settled) setPreview(null);
     return settled;
   }
-  function previewPointer(index: number, modifiers: PointerModifiers, checkbox = false) {
+  function sendPointer(index: number, modifiers: PointerModifiers, checkbox = false) {
     const intent: SelectionIntent = checkbox || modifiers.ctrl && !modifiers.shift ? {kind:"toggle",index}
-      : modifiers.shift ? {kind:"range",index,additive:modifiers.ctrl,keyboard:false} : {kind:"cursor",index};
+      : modifiers.shift ? {kind:"range",index,additive:modifiers.ctrl,keyboard:false,deselect:modifiers.deselect}
+      : {kind:"cursor",index};
     const settled = prepareSelection(intent);
+    let done: Promise<void> = Promise.resolve();
     try {
       const result = checkbox ? props.onRowToggle(index) : props.onRowClick(index,modifiers);
-      void Promise.resolve(result).then(accepted => settled?.(accepted !== false), () => settled?.(false));
+      done = Promise.resolve(result).then(accepted => settled?.(accepted !== false), () => settled?.(false));
     } catch { settled?.(false); }
     scroller?.focus();
-    return settled != null;
+    return { previewed: settled != null, done };
   }
+  function previewPointer(index: number, modifiers: PointerModifiers, checkbox = false) {
+    return sendPointer(index, modifiers, checkbox).previewed;
+  }
+  const rightSelect = createRightButtonSelect({
+    toggle: (index) => sendPointer(index, { ctrl: true, shift: false }).done,
+    range: (index, deselect) => sendPointer(index, { ctrl: true, shift: true, deselect }).done,
+    moveCursor: (index) => sendPointer(index, { ctrl: false, shift: false }).done,
+  });
+  // The row under the press, until the gesture acts on it. Marks go by
+  // position, so a listing that moved meanwhile must not mark another file.
+  let rightPress: { index: number; name: string } | null = null;
+  function dropMovedRightPress() {
+    const pressed = rightPress;
+    rightPress = null;
+    if (pressed != null && rows()[pressed.index - (held()?.offset ?? 0)]?.name !== pressed.name) rightSelect.cancel();
+  }
+  function releaseRightButton(event: MouseEvent) {
+    if (event.button !== 2) return;
+    dropMovedRightPress();
+    rightSelect.release();
+  }
+  onMount(() => window.addEventListener("mouseup", releaseRightButton));
+  onCleanup(() => {
+    window.removeEventListener("mouseup", releaseRightButton);
+    rightSelect.cancel();
+  });
   // Cursor previews change at input rate. Row data changes only when a
   // bounded core window lands, so keep those object identities separate.
   const positioned = createMemo(() => placeRows(rows(), held()?.offset ?? 0, null));
@@ -1782,6 +1815,7 @@ export function FilePanel(props: FilePanelProps) {
         filterText: visibleFilterText(chrome(), draft()),
         jumpActive: Boolean(window_()?.quick_search?.prefix),
         selectedCount: coreSelectionSummary()?.selected_count ?? null,
+        keepMarks: tcCompat().keep_marks === true,
       });
       if (action === "closeFilterBar" || action === "clearSelection") {
         claimPaneKey(event);
@@ -1928,8 +1962,37 @@ export function FilePanel(props: FilePanelProps) {
     });
   }
 
+  function pressRightSelect(event: MouseEvent, index: number) {
+    const row = rows()[index - (held()?.offset ?? 0)];
+    if (row == null || scroller == null) return;
+    // Captured now: the menu must open for the pressed row, or be refused,
+    // when the listing changes during the hold.
+    const intent: ContextMenuIntent = {
+      side: props.side,
+      tab: props.tab,
+      index,
+      invocation: "pointer",
+      extendedVerbs: false,
+      rightButtonHeld: true,
+      isFile: !row.is_dir && !isParentRow(row),
+      source: {pane:props.side,tab:props.tab,source_id:window_()?.source_id ?? 0,generation:window_()?.generation ?? 0,fallback_index:index},
+      anchor: { x: event.clientX, y: event.clientY },
+      origin: scroller,
+    };
+    rightPress = { index, name: row.name };
+    rightSelect.press({ index, selected: displayedSelected(row, index), parent: isParentRow(row) }, () => {
+      rightPress = null;
+      if (props.defaultSystemContextMenu && props.onSystemContextMenu != null) props.onSystemContextMenu(intent);
+      else props.onContextMenu(intent);
+    });
+  }
+
   function openRightPointerContextMenu(event: MouseEvent, index: number) {
     if (event.button !== 2) return;
+    if (props.rightClickSelects && !event.shiftKey) {
+      pressRightSelect(event, index);
+      return;
+    }
     // Shift+Right-click (or plain right-click in Explorer-default mode) opens
     // on button release (`contextmenu`) so releasing the mouse button never
     // selects a native Win32 menu item.
@@ -1941,6 +2004,8 @@ export function FilePanel(props: FilePanelProps) {
 
   function openNativeContextMenu(event: MouseEvent, index: number) {
     event.preventDefault();
+    // The press already marked the row, started a drag or opened the menu.
+    if (props.rightClickSelects && !event.shiftKey) return;
     if (props.defaultSystemContextMenu && props.onSystemContextMenu != null) {
       rightPointerMenuIndex = null;
       if (event.shiftKey) {
@@ -2659,6 +2724,10 @@ export function FilePanel(props: FilePanelProps) {
                           props.onPointerDragDown({source_id: rendered.source_id, pane: props.side, tab: props.tab,
                             generation: rendered.generation, fallback_index: entry().index},
                           chrome()?.provider_kind ?? "Unknown", event.clientX, event.clientY);
+                        }}
+                        onMouseEnter={(event) => {
+                          if (rightPress != null && rightPress.index !== entry().index) dropMovedRightPress();
+                          rightSelect.enter(entry().index, event.buttons);
                         }}
                         onMouseUp={(event) => {
                           if (event.button === 2) rightPointerMenuIndex = null;

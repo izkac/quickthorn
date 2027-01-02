@@ -312,3 +312,17 @@ fn command_dock_history_picker_enter_selects_and_second_enter_runs() {
         "{recalled_run:?}"
     );
 }
+
+#[test]
+fn command_line_typing_mode_starts_the_command_line_from_the_file_list() {
+    let dir = tempfile::tempdir().expect("folder");
+    let mut app = crate::test_support::open_isolated_app_with_settings(
+        dir.path(),
+        "version=1\n[keymap]\nquick_search='command_line'\n",
+    );
+    type_line(&mut app, "echo typed");
+    assert_eq!(app.mode(), &UiMode::CommandDock);
+    assert!(screen(&mut app).contains("echo typed"));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.mode(), &UiMode::Normal);
+}

@@ -146,6 +146,24 @@ fn merge_fields(settings: &mut Settings, command: Command) -> Result<()> {
     if let Some(mode) = dock.context_menu {
         settings.ui.context_menu = crate::settings::parse_context_menu_mode(&mode)?;
     }
+    if let Some(enabled) = dock.right_click_selects {
+        settings.ui.right_click_selects = enabled;
+    }
+    if let Some(enabled) = dock.exact_sizes {
+        settings.ui.exact_sizes = enabled;
+    }
+    if let Some(enabled) = dock.folder_brackets {
+        settings.ui.folder_brackets = enabled;
+    }
+    if let Some(enabled) = dock.confirm_drop {
+        settings.ui.confirm_drop = enabled;
+    }
+    if let Some(enabled) = dock.keep_marks {
+        settings.ui.keep_marks = enabled;
+    }
+    if let Some(enabled) = dock.rename_selects_extension {
+        settings.ui.rename_selects_extension = enabled;
+    }
     if let Some(choice) = dock.mouse_back_button {
         settings.ui.mouse_back_button = crate::settings::parse_mouse_back_button(&choice)?;
     }

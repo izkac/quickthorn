@@ -6,6 +6,8 @@ it("uses plain typing by default and restricts alternative modes", () => {
   expect(filenameSearchInput(key("č"), "typing", false)).toEqual({ action: "text", text: "č" });
   expect(filenameSearchInput(key("b", { ctrlKey: true }), "typing", false)).toBeNull();
   expect(filenameSearchInput(key("b"), "ctrl_alt", false)).toBeNull();
+  expect(filenameSearchInput(key("b"), "command_line", false)).toEqual({ action: "text", text: "b" });
+  expect(filenameSearchInput(key("b", { ctrlKey: true, altKey: true }), "command_line", false)).toBeNull();
   expect(filenameSearchInput(key("b", { ctrlKey: true, altKey: true }), "ctrl_alt", false)).toEqual({ action: "text", text: "b" });
   expect(filenameSearchInput(key("b"), "off", false)).toBeNull();
 });

@@ -21,6 +21,12 @@
 //! folder_tree = "off"           # off | shared | per_pane
 //! context_menu = "quickthorn"         # quickthorn | system (Windows Explorer menu)
 //! mouse_back_button = "previous" # previous | parent
+//! right_click_selects = false   # right-click marks files, holding it opens the menu
+//! exact_sizes = false          # show file sizes in bytes instead of KB/MB/GB
+//! folder_brackets = false      # show [folder] names in square brackets
+//! confirm_drop = false         # ask before a drag and drop copies or moves
+//! keep_marks = false           # Escape and clicks on empty space keep marks
+//! rename_selects_extension = false# renaming starts with the extension selected too
 //! icon_size = "medium"          # small | medium | large
 //! auto_view = false            # match familiar folder names
 //! thumbnail_size = "medium"     # small | medium | large (64/128/256 px)
@@ -32,7 +38,7 @@
 //! modified = 128
 //! [keymap]
 //! preset = "quickthorn-default"     # quickthorn-default | vanilla-tc
-//! quick_search = "typing"     # typing | ctrl_alt | off
+//! quick_search = "typing"     # typing | ctrl_alt | off | command_line
 //! [tools]
 //! editor = ""                 # empty means automatic editor resolution
 //! [viewer]
@@ -691,6 +697,19 @@ pub struct UiSettings {
     pub context_menu: quickthorn_api::ContextMenuMode,
     /// Where the mouse's back button goes in the desktop panes.
     pub mouse_back_button: quickthorn_api::MouseBackButton,
+    /// Right-click marks files and holding the button opens the menu, as in
+    /// Total Commander. Desktop panes only.
+    pub right_click_selects: bool,
+    /// Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).
+    pub exact_sizes: bool,
+    /// Show folder names in square brackets (desktop panes only).
+    pub folder_brackets: bool,
+    /// Ask before dropped files are copied or moved (desktop panes only).
+    pub confirm_drop: bool,
+    /// Escape and a click on empty space keep the marked files (desktop panes only).
+    pub keep_marks: bool,
+    /// Renaming in the list starts with the extension selected too (desktop panes only).
+    pub rename_selects_extension: bool,
     /// Theme selection; default `system`.
     pub theme: ThemeChoice,
     /// Set once the first-run keymap intro has been dismissed.
@@ -753,6 +772,12 @@ impl Default for UiSettings {
             folder_tree: quickthorn_api::FolderTreeLayout::Off,
             context_menu: quickthorn_api::ContextMenuMode::Quickthorn,
             mouse_back_button: quickthorn_api::MouseBackButton::Previous,
+            right_click_selects: false,
+            exact_sizes: false,
+            folder_brackets: false,
+            confirm_drop: false,
+            keep_marks: false,
+            rename_selects_extension: false,
             icon_size: IconSizeChoice::Medium,
             cursor_style: CursorStyleChoice::Outline,
             selection_style: SelectionStyleChoice::Fill,
@@ -1684,6 +1709,12 @@ impl SettingsStore {
                 folder_tree: settings.ui.folder_tree.as_str(),
                 context_menu: settings.ui.context_menu.as_str(),
                 mouse_back_button: settings.ui.mouse_back_button.as_str(),
+                right_click_selects: settings.ui.right_click_selects,
+                exact_sizes: settings.ui.exact_sizes,
+                folder_brackets: settings.ui.folder_brackets,
+                confirm_drop: settings.ui.confirm_drop,
+                keep_marks: settings.ui.keep_marks,
+                rename_selects_extension: settings.ui.rename_selects_extension,
                 icon_size: settings.ui.icon_size.as_str(),
                 cursor_style: settings.ui.cursor_style.as_str(),
                 selection_style: settings.ui.selection_style.as_str(),
@@ -1887,6 +1918,12 @@ struct RawUiSettings {
     folder_tree: Option<toml::Value>,
     context_menu: Option<toml::Value>,
     mouse_back_button: Option<toml::Value>,
+    right_click_selects: Option<bool>,
+    exact_sizes: Option<bool>,
+    folder_brackets: Option<bool>,
+    confirm_drop: Option<bool>,
+    keep_marks: Option<bool>,
+    rename_selects_extension: Option<bool>,
     #[serde(default)]
     theme: Option<String>,
     #[serde(default)]
@@ -2100,6 +2137,12 @@ struct RawUiSettingsOut<'a> {
     folder_tree: &'a str,
     context_menu: &'a str,
     mouse_back_button: &'a str,
+    right_click_selects: bool,
+    exact_sizes: bool,
+    folder_brackets: bool,
+    confirm_drop: bool,
+    keep_marks: bool,
+    rename_selects_extension: bool,
     theme: &'a str,
     first_run_seen: bool,
     pane_split_percent: u8,
@@ -2535,6 +2578,12 @@ fn parse_settings_toml(path: &Path, source: &str) -> Result<Settings, SettingsEr
             folder_tree,
             context_menu,
             mouse_back_button,
+            right_click_selects: doc.ui.right_click_selects.unwrap_or(false),
+            exact_sizes: doc.ui.exact_sizes.unwrap_or(false),
+            folder_brackets: doc.ui.folder_brackets.unwrap_or(false),
+            confirm_drop: doc.ui.confirm_drop.unwrap_or(false),
+            keep_marks: doc.ui.keep_marks.unwrap_or(false),
+            rename_selects_extension: doc.ui.rename_selects_extension.unwrap_or(false),
             density,
             icon_size,
             cursor_style,
@@ -3257,6 +3306,39 @@ mod tests {
     }
 
     #[test]
+    fn total_commander_switches_default_off_and_round_trip() {
+        fn values(ui: &UiSettings) -> [bool; 6] {
+            [
+                ui.right_click_selects,
+                ui.exact_sizes,
+                ui.folder_brackets,
+                ui.confirm_drop,
+                ui.keep_marks,
+                ui.rename_selects_extension,
+            ]
+        }
+        let (_dir, store) = store_with("version = 1\n[ui]\ntheme = \"dark\"\n");
+        assert_eq!(values(&store.load().expect("absent keys").ui), [false; 6]);
+
+        let switches: [fn(&mut UiSettings) -> &mut bool; 6] = [
+            |ui| &mut ui.right_click_selects,
+            |ui| &mut ui.exact_sizes,
+            |ui| &mut ui.folder_brackets,
+            |ui| &mut ui.confirm_drop,
+            |ui| &mut ui.keep_marks,
+            |ui| &mut ui.rename_selects_extension,
+        ];
+        for (index, switch) in switches.into_iter().enumerate() {
+            let mut settings = Settings::default();
+            *switch(&mut settings.ui) = true;
+            store.save(&settings).expect("save switch");
+            let mut expected = [false; 6];
+            expected[index] = true;
+            assert_eq!(values(&store.load().expect("reload").ui), expected);
+        }
+    }
+
+    #[test]
     fn mouse_back_button_defaults_round_trips_and_validates() {
         use quickthorn_api::MouseBackButton;
 
@@ -3759,6 +3841,7 @@ mod tests {
             QuickSearchMode::Typing,
             QuickSearchMode::CtrlAlt,
             QuickSearchMode::Off,
+            QuickSearchMode::CommandLine,
         ] {
             let mut settings = Settings::default();
             settings.keymap.quick_search = mode;
@@ -4325,6 +4408,12 @@ mod tests {
                 folder_tree: quickthorn_api::FolderTreeLayout::Off,
                 context_menu: quickthorn_api::ContextMenuMode::System,
                 mouse_back_button: quickthorn_api::MouseBackButton::Parent,
+                right_click_selects: true,
+                exact_sizes: true,
+                folder_brackets: true,
+                confirm_drop: true,
+                keep_marks: true,
+                rename_selects_extension: true,
                 theme: ThemeChoice::Light,
                 first_run_seen: true,
                 pane_split_percent: PANE_SPLIT_MAX_PERCENT,

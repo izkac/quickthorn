@@ -2486,7 +2486,8 @@ pub enum SettingsAction {
     Set {
         /// Field name — one of `ui.theme`, `ui.first_run_seen`,
         /// `ui.pane_split_percent`, `ui.command_dock`, `ui.folder_tree`, `ui.context_menu` (`quickthorn` or `system`),
-        /// `ui.mouse_back_button` (`previous` or `parent`),
+        /// `ui.mouse_back_button` (`previous` or `parent`), `ui.right_click_selects`,
+        /// `ui.exact_sizes`, `ui.folder_brackets`, `ui.confirm_drop`, `ui.keep_marks`, `ui.rename_selects_extension`,
         /// `ui.background` (`standard` or `modern` for Porcelain, Carbon and Harbor),
         /// `ui.accent` (brass, teal, green, violet, pink, graphite, or a color
         /// like "#2a9d8f"; marks the active pane, current file and focus),
@@ -10202,7 +10203,7 @@ pub fn run_settings_show(store: Option<PathBuf>) -> Result<String, CliError> {
     let (git_enabled, git_dim_ignored, vcs_badge_position) = git_settings(&mut ws, &ctx)?;
     Ok(format!(
         "settings: ui.theme={} ui.first_run_seen={} ui.pane_split_percent={} \
-         ui.fn_bar_hidden={} ui.command_dock={} ui.folder_tree={} ui.context_menu={} ui.mouse_back_button={} ui.density={} ui.icon_size={} ui.cursor_style={} \
+         ui.fn_bar_hidden={} ui.command_dock={} ui.folder_tree={} ui.context_menu={} ui.mouse_back_button={} ui.right_click_selects={} ui.exact_sizes={} ui.folder_brackets={} ui.confirm_drop={} ui.keep_marks={} ui.rename_selects_extension={} ui.density={} ui.icon_size={} ui.cursor_style={} \
          ui.selection_style={} ui.selection_opacity={} ui.row_hover={} ui.row_hover_color={} ui.background={} ui.accent={} ui.system_dark_theme={} ui.file_icon_set={} ui.toolbar_icon_set={} ui.folder_color={:?} ui.native_app_icons={} ui.icon_pack={:?} ui.pinned_commands={:?} ui.column_widths={} \
          ui.auto_view={} ui.thumbnail_size={} ui.thumbnail_cache_max_mb={} ui.default_column_set={} \
          keymap.preset={} keymap.quick_search={} tools.editor={:?} tools.shell={:?} tools.terminal={:?} \
@@ -10226,6 +10227,12 @@ pub fn run_settings_show(store: Option<PathBuf>) -> Result<String, CliError> {
         snapshot.ui.folder_tree.as_str(),
         snapshot.ui.context_menu.as_str(),
         snapshot.ui.mouse_back_button.as_str(),
+        snapshot.ui.right_click_selects,
+        snapshot.ui.exact_sizes,
+        snapshot.ui.folder_brackets,
+        snapshot.ui.confirm_drop,
+        snapshot.ui.keep_marks,
+        snapshot.ui.rename_selects_extension,
         density_choice_str(snapshot.ui.density),
         icon_size_choice_str(snapshot.ui.icon_size),
         cursor_style_choice_str(snapshot.ui.cursor_style),
@@ -10255,6 +10262,7 @@ pub fn run_settings_show(store: Option<PathBuf>) -> Result<String, CliError> {
             quickthorn_api::QuickSearchMode::Typing => "typing",
             quickthorn_api::QuickSearchMode::CtrlAlt => "ctrl_alt",
             quickthorn_api::QuickSearchMode::Off => "off",
+            quickthorn_api::QuickSearchMode::CommandLine => "command_line",
         },
         snapshot.tools.editor,
         snapshot.tools.shell.as_deref().unwrap_or(""),
@@ -10349,7 +10357,7 @@ fn vcs_quick_actions_enabled(ws: &mut Workspace, ctx: &DispatchContext) -> Resul
 /// Valid `settings set` field names, in the order `run_settings_show` prints
 /// them — shared by the unknown-field refusal so the two never drift apart.
 const SETTINGS_FIELD_NAMES: &str =
-    "ui.theme, ui.first_run_seen, ui.pane_split_percent, ui.fn_bar_hidden, ui.command_dock, ui.folder_tree, ui.context_menu, ui.mouse_back_button, ui.density, \
+    "ui.theme, ui.first_run_seen, ui.pane_split_percent, ui.fn_bar_hidden, ui.command_dock, ui.folder_tree, ui.context_menu, ui.mouse_back_button, ui.right_click_selects, ui.exact_sizes, ui.folder_brackets, ui.confirm_drop, ui.keep_marks, ui.rename_selects_extension, ui.density, \
      ui.icon_size, ui.cursor_style, ui.selection_style, ui.selection_opacity, ui.row_hover, ui.row_hover_color, ui.background, ui.accent, ui.system_dark_theme, ui.file_icon_set, ui.toolbar_icon_set, ui.folder_color, ui.native_app_icons, ui.icon_pack, ui.pinned_commands, ui.column_widths, \
      ui.auto_view, ui.thumbnail_size, ui.thumbnail_cache_max_mb, ui.default_column_set, \
      keymap.preset, keymap.quick_search, tools.editor, tools.shell, tools.terminal, tools.editor_rules, tools.editor_line_args, tools.open_created_file_in_editor, tools.remote_edit_sync_mode, tools.remote_edit_max_bytes, viewer.default_mode, viewer.wrap_f3, viewer.wrap_quick_view, \
@@ -10604,6 +10612,12 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
     let mut remember_passwords = None;
     let mut context_menu = None;
     let mut mouse_back_button = None;
+    let mut right_click_selects = None;
+    let mut exact_sizes = None;
+    let mut folder_brackets = None;
+    let mut confirm_drop = None;
+    let mut keep_marks = None;
+    let mut rename_selects_extension = None;
     let mut row_hover = None;
     let mut row_hover_color = None;
     let mut background = None;
@@ -10675,6 +10689,24 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
         "ui.command_dock" => command_dock = Some(parse_settings_bool(field, value)?),
         "ui.context_menu" => context_menu = Some(value.to_owned()),
         "ui.mouse_back_button" => mouse_back_button = Some(value.to_owned()),
+        "ui.right_click_selects" => {
+            right_click_selects = Some(parse_settings_bool(field, value)?);
+        }
+        "ui.exact_sizes" => {
+            exact_sizes = Some(parse_settings_bool(field, value)?);
+        }
+        "ui.folder_brackets" => {
+            folder_brackets = Some(parse_settings_bool(field, value)?);
+        }
+        "ui.confirm_drop" => {
+            confirm_drop = Some(parse_settings_bool(field, value)?);
+        }
+        "ui.keep_marks" => {
+            keep_marks = Some(parse_settings_bool(field, value)?);
+        }
+        "ui.rename_selects_extension" => {
+            rename_selects_extension = Some(parse_settings_bool(field, value)?);
+        }
         "ui.file_icon_set" => file_icon_set = Some(value.to_owned()),
         "ui.toolbar_icon_set" => toolbar_icon_set = Some(value.to_owned()),
         "ui.folder_color" => folder_color = Some(value.to_owned()),
@@ -10708,9 +10740,10 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
                 "typing" => quickthorn_api::QuickSearchMode::Typing,
                 "ctrl_alt" => quickthorn_api::QuickSearchMode::CtrlAlt,
                 "off" => quickthorn_api::QuickSearchMode::Off,
+                "command_line" => quickthorn_api::QuickSearchMode::CommandLine,
                 _ => {
                     return Err(CliError::Msg(
-                        "keymap.quick_search expects typing, ctrl_alt or off".into(),
+                        "keymap.quick_search expects typing, ctrl_alt, off or command_line".into(),
                     ))
                 }
             })
@@ -10818,6 +10851,12 @@ fn settings_update_command(field: &str, value: &str) -> Result<Command, CliError
         dock: Box::new(quickthorn_api::SettingsUpdateExtras {
             context_menu,
             mouse_back_button,
+            right_click_selects,
+            exact_sizes,
+            folder_brackets,
+            confirm_drop,
+            keep_marks,
+            rename_selects_extension,
             row_hover,
             row_hover_color,
             background,

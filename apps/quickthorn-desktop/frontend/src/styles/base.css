@@ -2654,6 +2654,21 @@ img.row__icon {
   text-overflow: ellipsis;
 }
 
+/* `ui.folder_brackets`: [Folder], as Total Commander shows folders. The second
+   declaration keeps the brackets out of what a screen reader says. */
+:root[data-folder-brackets] :is(.row--dir, .row--parent) .row__name::before {
+  content: "[";
+  content: "[" / "";
+}
+:root[data-folder-brackets] :is(.row--dir, .row--parent) .row__name::after {
+  content: "]";
+  content: "]" / "";
+}
+
+/* `ui.exact_sizes`: room for full byte counts. A width the user dragged is set
+   on the root itself and wins over this one. */
+:root[data-exact-sizes] { --col-size: 7.5rem; }
+
 .row__name-cell > .row__git-marker,
 .row__name-cell > .row__git-marker-slot {
   flex: 0 0 1.5rem;

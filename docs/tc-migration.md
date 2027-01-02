@@ -8,6 +8,17 @@ any rebinds) is always:
 quickthorn-cli keymap list
 ```
 
+## Make the rest feel the same
+
+**Settings → Total Commander** has one switch for each default that differs:
+marking with the right mouse button (hold it for the Explorer menu), Total
+Commander's shortcuts, typing into the command line, keeping marks on Esc, asking
+before drag and drop, selecting the extension when renaming, opening a new file in
+the editor, sizes in bytes and `[folder]` names. **Turn all on** sets them together.
+
+Still different: folders follow the chosen sort order instead of always sorting by
+name, and numbers in names sort by value (`file2` before `file10`).
+
 ## Chord cheat sheet
 
 | Chord | Total Commander | Quickthorn |

@@ -43,6 +43,59 @@ export const CLIPBOARD_SKIP_HISTORY_HELP = "Marks what you copy in Quickthorn as
 export const UPDATES_CHECK_LABEL = "Tell me about new versions";
 export const UPDATES_CHECK_HELP = "Once a day, Quickthorn asks GitHub for the latest version and tells you in the status bar when there is a newer one. Nothing is downloaded or installed. GitHub sees your internet address, but no account or file information.";
 
+/** Copy for the Total Commander section's switches, by stored setting. */
+export const TC_ROW_COPY = {
+  "ui.right_click_selects": {
+    label: "Mark files with the right mouse button",
+    help: "Right-click marks a file, and dragging with the right button marks several. Hold the button for half a second to open the Windows Explorer menu (Quickthorn's menu on macOS and Linux). Shift+Right-click opens Quickthorn's menu. Replaces the Right-click menu choice in General.",
+  },
+  "keymap.preset": {
+    label: "Use Total Commander shortcuts",
+    help: "The same choice as the Vanilla preset in Keymap. Shortcuts you changed yourself stay.",
+  },
+  "keymap.quick_search": {
+    label: "Type into the command line",
+    help: "Letters typed in a file list go to the command line instead of jumping to a file name. Ctrl+Alt and a letter still filters the list. Esc returns to the list. Keymap has the other typing choices.",
+  },
+  "ui.keep_marks": {
+    label: "Keep files marked on Esc and empty clicks",
+    help: "Pressing Esc or clicking empty space in a file list no longer clears the marks.",
+  },
+  "ui.confirm_drop": {
+    label: "Ask before drag and drop copies or moves files",
+    help: "Shows what will happen and where the files go, so a slip of the mouse changes nothing.",
+  },
+  "ui.rename_selects_extension": {
+    label: "Select the extension too when renaming",
+    help: "Renaming in the list starts with the whole name selected, not only the part before the extension.",
+  },
+  "tools.open_created_file_in_editor": {
+    label: "Open a new file in the editor",
+    help: "Shift+F4 opens the file it created. The same choice as in Tools.",
+  },
+  "ui.exact_sizes": {
+    label: "Show file sizes in bytes",
+    help: "The Size column shows 1,234,567 instead of 1.2 MB.",
+  },
+  "ui.folder_brackets": {
+    label: "Show folder names in brackets",
+    help: "Folders look like [Documents]. Only the display changes, not the name.",
+  },
+} as const;
+export type TcRowId = keyof typeof TC_ROW_COPY;
+
+const TC_KEYWORDS: Record<TcRowId, readonly string[]> = {
+  "ui.right_click_selects": ["right click", "right button", "select", "hold", "explorer menu", "context menu"],
+  "keymap.preset": ["keyboard", "keys", "vanilla"],
+  "keymap.quick_search": ["typing", "command line", "quick search", "letters"],
+  "ui.keep_marks": ["escape", "selection", "deselect", "background"],
+  "ui.confirm_drop": ["drag", "drop", "confirm", "mouse"],
+  "ui.rename_selects_extension": ["rename", "extension", "f2", "shift+f6"],
+  "tools.open_created_file_in_editor": ["new file", "create", "shift+f4", "editor"],
+  "ui.exact_sizes": ["size", "bytes", "kb", "mb"],
+  "ui.folder_brackets": ["folder", "square brackets", "directory"],
+};
+
 export interface SettingsSearchEntry {
   /** Stable control target id. The destination control carries data-setting-id={id}. */
   id: string;
@@ -340,6 +393,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     description: ARCHIVE_RETENTION_HELP,
     keywords: ["password", "archive", "zip", "7z", "retention", "encryption"],
   },
+  ...(Object.keys(TC_ROW_COPY) as TcRowId[]).map((id): SettingsSearchEntry => ({
+    id: `tc:${id}`,
+    section: "total-commander",
+    label: TC_ROW_COPY[id].label,
+    description: TC_ROW_COPY[id].help,
+    keywords: ["total commander", "tc", ...TC_KEYWORDS[id], id],
+  })),
   {
     id: "performance.write_mode",
     section: "performance",

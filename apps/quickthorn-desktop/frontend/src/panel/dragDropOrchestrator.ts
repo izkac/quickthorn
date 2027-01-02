@@ -4,6 +4,7 @@ import {
   clearDrag,
   decideDrop,
   type DragDropState,
+  type DragOperation,
   type DragSource,
   type DropRequest,
 } from "./dragDrop";
@@ -17,6 +18,8 @@ export interface DragFeedback {
 export interface DragDropOrchestratorOptions {
   state: () => DragDropState;
   setState: (state: DragDropState) => void;
+  /** Asks first when `ui.confirm_drop` is on; absent or null means go ahead. */
+  confirm?: (operation: DragOperation) => Promise<boolean> | null;
   transfer: (intent: TransferIntent) => Promise<TransferOutcome>;
   refreshWorkspace: TransferIntent["refreshWorkspace"];
   publishFeedback: (feedback: DragFeedback | null) => void;
@@ -104,6 +107,8 @@ export function createDragDropOrchestrator(options: DragDropOrchestratorOptions)
       // captured. Do not let this transfer's later settlement clear a newer
       // drag that may start while the gateway unit is still pending.
       clear("drop");
+      const question = options.confirm?.(operation);
+      if (question != null && !(await question)) return "refused";
       try {
         const outcome = await options.transfer({
           ...operation,

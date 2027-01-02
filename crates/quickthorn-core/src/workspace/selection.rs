@@ -204,8 +204,18 @@ impl Workspace {
     /// members; replace mode removes only visible outsiders, retaining
     /// selections hidden by the active filter.
     pub fn select_range_to(&mut self, index: u64, additive: bool) -> Result<()> {
+        self.mark_range_to(index, additive, false)
+    }
+
+    /// `select.range_to {"deselect":true}`: unmark the same inclusive range
+    /// and leave every other mark alone.
+    pub fn deselect_range_to(&mut self, index: u64) -> Result<()> {
+        self.mark_range_to(index, true, true)
+    }
+
+    fn mark_range_to(&mut self, index: u64, additive: bool, deselect: bool) -> Result<()> {
         if self.active_tab_in_find_mode() {
-            return self.select_fed_range_to(index, additive);
+            return self.select_fed_range_to(index, additive, deselect);
         }
         let shape = ViewShape {
             has_parent: self.active_tab().file()?.has_parent(),
@@ -252,7 +262,13 @@ impl Workspace {
                 .selection_mut()
                 .retain(|id| !visible.contains(id) || range.contains(id));
         }
-        tab.file_mut()?.selection_mut().extend(range);
+        if deselect {
+            tab.file_mut()?
+                .selection_mut()
+                .retain(|id| !range.contains(id));
+        } else {
+            tab.file_mut()?.selection_mut().extend(range);
+        }
         if let Some(content) = shape.to_content(index) {
             if let Some(&target_id) = view_ids.get(content as usize) {
                 tab.file_mut()?.set_cursor(Some(target_id));
@@ -1792,6 +1808,39 @@ mod tests {
             .map(|(_, name)| (*name).to_owned())
             .collect();
         assert_eq!(selected_names(&ws), expected);
+    }
+
+    #[test]
+    fn deselect_range_to_unmarks_the_range_and_keeps_the_other_marks() {
+        let names = ["alpha.txt", "bravo.txt", "charlie.txt", "delta.txt"];
+        let mut ws = workspace(
+            FakeVfs::builder()
+                .dir("/a")
+                .file("/a/alpha.txt", 1)
+                .file("/a/bravo.txt", 1)
+                .file("/a/charlie.txt", 1)
+                .file("/a/delta.txt", 1)
+                .build(),
+            "/a",
+            "/a",
+        );
+        for name in names {
+            let index = view_index_of(&ws, name);
+            ws.toggle_selection_at(index).expect("mark every row");
+        }
+        cursor_to_name(&mut ws, names[2]);
+        let target = view_index_of(&ws, names[1]);
+
+        ws.deselect_range_to(target).expect("unmark range");
+
+        assert_eq!(
+            selected_names(&ws),
+            [names[0].to_owned(), names[3].to_owned()].into()
+        );
+        assert_eq!(
+            ws.cursor_path().expect("cursor follows the drag"),
+            vp(&format!("/a/{}", names[1]))
+        );
     }
 
     #[test]

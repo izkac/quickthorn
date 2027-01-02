@@ -1406,7 +1406,7 @@ pub enum Command {
         /// the transport with no typed error.
         #[serde(default)]
         preset: Option<String>,
-        /// Filename quick-search gesture: typing, ctrl_alt or off.
+        /// Filename quick-search gesture: typing, ctrl_alt, off or command_line.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         quick_search: Option<QuickSearchMode>,
         /// `[tools] editor` — external editor executable path/name plus optional
@@ -8911,6 +8911,25 @@ pub struct UiSettingsSnapshot {
     /// the folder shown before, `parent` = one folder up).
     #[serde(default)]
     pub mouse_back_button: MouseBackButton,
+    /// Right-click marks files and holding the button opens the menu, as in
+    /// Total Commander (desktop panes only).
+    #[serde(default)]
+    pub right_click_selects: bool,
+    /// Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).
+    #[serde(default)]
+    pub exact_sizes: bool,
+    /// Show folder names in square brackets (desktop panes only).
+    #[serde(default)]
+    pub folder_brackets: bool,
+    /// Ask before dropped files are copied or moved (desktop panes only).
+    #[serde(default)]
+    pub confirm_drop: bool,
+    /// Escape and a click on empty space keep the marked files (desktop panes only).
+    #[serde(default)]
+    pub keep_marks: bool,
+    /// Renaming in the list starts with the extension selected too (desktop panes only).
+    #[serde(default)]
+    pub rename_selects_extension: bool,
     /// Whether the command dock is shown by default.
     #[serde(default = "default_command_dock_visibility")]
     pub command_dock: bool,
@@ -9375,6 +9394,8 @@ pub enum QuickSearchMode {
     Typing,
     CtrlAlt,
     Off,
+    /// Plain typing goes to the command line, as in Total Commander.
+    CommandLine,
 }
 
 /// One file tab's filename-search feedback. Prefixes contain at most 256 bytes.
@@ -9443,6 +9464,24 @@ pub struct SettingsUpdateExtras {
     /// Where the mouse's back button goes (`previous` or `parent`). Core validates the choice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mouse_back_button: Option<String>,
+    /// Right-click marks files and holding the button opens the menu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right_click_selects: Option<bool>,
+    /// Show file sizes in full bytes instead of rounded KB/MB/GB (desktop panes only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_sizes: Option<bool>,
+    /// Show folder names in square brackets (desktop panes only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_brackets: Option<bool>,
+    /// Ask before dropped files are copied or moved (desktop panes only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirm_drop: Option<bool>,
+    /// Escape and a click on empty space keep the marked files (desktop panes only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_marks: Option<bool>,
+    /// Renaming in the list starts with the extension selected too (desktop panes only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rename_selects_extension: Option<bool>,
     /// Enable or disable external VCS quick actions (`[vcs] quick_actions`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vcs_quick_actions: Option<bool>,
@@ -13519,6 +13558,12 @@ updates: UpdatesSettings::default(),
                     folder_tree: FolderTreeLayout::Off,
                     context_menu: ContextMenuMode::Quickthorn,
                     mouse_back_button: MouseBackButton::Previous,
+                    right_click_selects: false,
+                    exact_sizes: false,
+                    folder_brackets: false,
+                    confirm_drop: false,
+                    keep_marks: false,
+                    rename_selects_extension: false,
                     command_dock: true,
                     theme: ThemeChoice::NightQuickthorn,
                     background: Default::default(),
@@ -14874,6 +14919,12 @@ quick_search: None,
             folder_tree: FolderTreeLayout::Off,
             context_menu: ContextMenuMode::Quickthorn,
             mouse_back_button: MouseBackButton::Previous,
+            right_click_selects: false,
+            exact_sizes: false,
+            folder_brackets: false,
+            confirm_drop: false,
+            keep_marks: false,
+            rename_selects_extension: false,
             command_dock: true,
             theme: ThemeChoice::System,
             background: Default::default(),
@@ -14940,6 +14991,12 @@ quick_search: None,
                 folder_tree: FolderTreeLayout::Off,
                 context_menu: ContextMenuMode::Quickthorn,
                 mouse_back_button: MouseBackButton::Previous,
+                right_click_selects: false,
+                exact_sizes: false,
+                folder_brackets: false,
+                confirm_drop: false,
+                keep_marks: false,
+                rename_selects_extension: false,
                 command_dock: true,
                 theme: ThemeChoice::NightQuickthorn,
                 background: Default::default(),
@@ -15093,6 +15150,12 @@ quick_search: None,
                 folder_tree: FolderTreeLayout::Off,
                 context_menu: ContextMenuMode::Quickthorn,
                 mouse_back_button: MouseBackButton::Previous,
+                right_click_selects: false,
+                exact_sizes: false,
+                folder_brackets: false,
+                confirm_drop: false,
+                keep_marks: false,
+                rename_selects_extension: false,
                 command_dock: true,
                 theme: ThemeChoice::Dark,
                 background: Default::default(),

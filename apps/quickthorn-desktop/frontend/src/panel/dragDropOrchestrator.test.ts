@@ -14,7 +14,7 @@ const target = (overrides: Partial<Parameters<ReturnType<typeof createDragDropOr
   ...overrides,
 });
 
-function harness(transferResult: "executed" | "stale" | Error = "executed") {
+function harness(transferResult: "executed" | "stale" | Error = "executed", confirm?: () => Promise<boolean>) {
   let state = emptyDragState();
   let feedback: DragFeedback | null = null;
   const executed: string[] = [];
@@ -27,6 +27,7 @@ function harness(transferResult: "executed" | "stale" | Error = "executed") {
     state: () => state,
     setState: (next) => { state = next; },
     transfer,
+    confirm,
     refreshWorkspace: async () => ({}) as never,
     publishFeedback: (next) => { feedback = next; },
     onExecuted: (id) => executed.push(id),
@@ -62,6 +63,17 @@ describe("shell drag/drop orchestration", () => {
     expect(await move.orchestrator.drop(target({ shiftKey: true }))).toBe("executed");
     expect(move.transfer).toHaveBeenCalledWith(expect.objectContaining({ effect: "move" }));
     expect(move.executed).toEqual(["file.move"]);
+  });
+
+  it("asks before a drop when told to, and does nothing on No", async () => {
+    for (const [answer, outcome, calls] of [[false, "refused", 0], [true, "executed", 1]] as const) {
+      const confirm = vi.fn(async () => answer);
+      const h = harness("executed", confirm);
+      h.orchestrator.start(source);
+      expect(await h.orchestrator.drop(target())).toBe(outcome);
+      expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ effect: "copy" }));
+      expect(h.transfer).toHaveBeenCalledTimes(calls);
+    }
   });
 
   it("refuses same-pane and external drops without a gateway call", async () => {

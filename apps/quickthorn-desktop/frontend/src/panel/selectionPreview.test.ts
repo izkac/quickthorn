@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { SelectionPreview, type SelectionFrame } from "./selectionPreview";
+import { SelectionPreview, selectionIntent, type SelectionFrame } from "./selectionPreview";
 const initial: SelectionFrame = { source: 7, generation: 2, offset: 0, total: 4, cursor: 1, revision: 0, context: 0,
   rows: [ {key:"parent",index:0,parent:true,selected:false}, ...["a","b","c"].map((key,index) => ({key,index:index+1,parent:false,selected:false})) ] };
 const frame = (extra: Partial<SelectionFrame> = {}) => ({ ...initial, ...extra });
@@ -40,6 +40,13 @@ it("acknowledges repeated opposite toggles in order without snapping back", () =
   expect(preview.pendingCount).toBe(1); expect(preview.selected("a",false)).toBe(true);
   preview.observe(frame({revision:3,context:3,rows:marks(["a"])}));
   expect(preview.pendingCount).toBe(0);
+});
+
+it("unmarks a right-button drag at once and keeps the marks outside it", () => {
+  const preview = new SelectionPreview(); preview.observe(frame({cursor:2,rows:marks(["a","b","c"])}));
+  preview.prepare(selectionIntent("select.range_to", {index:3,additive:true,deselect:true})!);
+  expect(["a","b","c"].map(key => preview.selected(key,true))).toEqual([true,false,false]);
+  expect(preview.cursor).toBe(3);
 });
 
 it("uses one keyboard range anchor and its additive baseline", () => {

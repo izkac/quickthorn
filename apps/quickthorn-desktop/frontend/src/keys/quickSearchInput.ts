@@ -97,7 +97,8 @@ export function filenameSearchInput(event: TextInputKeyEvent, choice: QuickSearc
     if (event.key === "ArrowDown") return { action: "next" };
     if (event.key === "ArrowUp") return { action: "previous" };
   }
-  const typing = choice === "typing" ? !event.ctrlKey && !event.altKey : event.ctrlKey && event.altKey;
+  // command_line: the same keys, which the shell puts on the command line.
+  const typing = choice !== "ctrl_alt" ? !event.ctrlKey && !event.altKey : event.ctrlKey && event.altKey;
   if (!typing || [...event.key].length !== 1 || /\p{Cc}/u.test(event.key)) return null;
   return { action: "text", text: event.key };
 }

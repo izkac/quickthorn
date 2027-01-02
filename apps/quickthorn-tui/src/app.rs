@@ -4089,6 +4089,16 @@ impl App {
                 }
             }
         }
+        if matches!(outcome, FeedOutcome::Unbound)
+            && !tree_focused
+            && event.kind != crossterm::event::KeyEventKind::Release
+            && (event.modifiers - KeyModifiers::SHIFT).is_empty()
+            && self.filename_search_mode.get() == quickthorn_api::QuickSearchMode::CommandLine
+        {
+            if let KeyCode::Char(character) = event.code {
+                return self.type_into_command_dock(character);
+            }
+        }
         if matches!(outcome, FeedOutcome::Unbound) && search.is_some() {
             return self.execute_filename_search(search);
         }

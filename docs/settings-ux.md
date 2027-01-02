@@ -74,6 +74,13 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
 | `quickthorn` / `system` | Quickthorn menu / Windows Explorer menu |
 | `ui.mouse_back_button` | Mouse back button |
 | `previous` / `parent` | Previous folder / Parent folder |
+| `ui.right_click_selects` | Mark files with the right mouse button |
+| `ui.keep_marks` | Keep files marked on Esc and empty clicks |
+| `ui.confirm_drop` | Ask before drag and drop copies or moves files |
+| `ui.rename_selects_extension` | Select the extension too when renaming |
+| `ui.exact_sizes` | Show file sizes in bytes |
+| `ui.folder_brackets` | Show folder names in brackets |
+| `keymap.quick_search = command_line` | Type into the command line |
 | `clipboard.clear_after` | Clear copies after (`Off` / `30 sec` / `1 min` / `5 min`) |
 | `clipboard.skip_history` | Keep copies out of clipboard history |
 | `updates.check` | Tell me about new versions |
@@ -108,6 +115,7 @@ hands-on pass. A hands-on audit is a separate follow-up.
 | Folder tree (2026-12-05) | Plain labels and help, live layout preview, keyboard choices, desktop **Reset to default** (Off), Settings search and **Cycle Folder Tree Layout** in Commands. CLI supports JSON reads and dry runs. | The terminal uses Commands to cycle the layout. Its Settings screen has no direct layout chooser. |
 | Copy and move (2026-12-05) | **Verify copies** and **Speed limit for all transfers** in General, each with a one-line explanation. Search finds them by label, id and the synonyms check, bandwidth and throttle. Each has **Reset to default**. The range error states the limits and `off`. The palette offers **Toggle Verify Copies**. CLI `settings set transfer.*` supports `--json` and `--dry-run` | Match case for transfer filters is CLI-only (`--match-case`); the dialogs have no control for it |
 | Archives (2026-12-11) | Desktop exposes **Remember archive passwords** with memory-only help, **Reset to default**, and search by label, id, password, archive, zip and 7z. CLI supports JSON reads, validation and dry runs. | Terminal interaction tests cover changing retention. The native Windows desktop check exercised the password dialog. The Archives settings screen has component coverage. |
+| Total Commander (2027-01-02) | One switch per difference, where on is Total Commander's default. **Turn all on** and **Reset to default** save in one write. Search finds each by label, id and “total commander”. CLI supports JSON reads, validation and dry runs. | Three switches (shortcuts, typing, new file in editor) write settings that also have a control in Keymap or Tools. The terminal offers the shortcuts and typing choices in its own Settings; the rest concern the mouse or the desktop list. |
 | General | Validation messages name the problem (rule 6) | Mixed topics in one section; review grouping in the hands-on audit |
 | CLI | `quickthorn-cli settings set` validates every field (rule 11); `settings show/set --json` and `set --dry-run` (rule 12) | — |
 

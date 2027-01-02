@@ -17,6 +17,12 @@ function intent(overrides: Partial<PointerIntent> = {}): PointerIntent {
 }
 
 describe("pointer command routing", () => {
+  it("a right-button drag from a marked row unmarks the range", () => {
+    expect(pointerCommandPlan(intent({ ctrl: true, shift: true, deselect: true }))).toEqual([
+      { id: "select.range_to", args: { index: clickedIndex, additive: true, deselect: true }, refresh: "window" },
+    ]);
+  });
+
   it.each([
     {
       name: "plain click",
