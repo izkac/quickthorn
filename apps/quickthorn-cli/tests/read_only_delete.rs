@@ -188,3 +188,56 @@ fn a_job_without_a_read_only_question_is_refused_as_such() {
     assert_eq!(job(&queue), parked);
     assert_eq!(fs::read(dir.join("out/source")).unwrap(), b"theirs");
 }
+
+#[test]
+fn a_workspace_script_whose_delete_parks_on_a_read_only_item_names_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("root");
+    let queue = temp.path().join("queue");
+    for folder in [root.join("held"), queue.clone()] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    let file = read_only_files(&root.join("held"), &["a"]).remove(0);
+    let store = |name: &str| temp.path().join(name);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_quickthorn-cli"))
+        .env("QUICKTHORN_SETTINGS_FILE", store("settings.toml"))
+        .arg("workspace")
+        .arg("--root")
+        .arg(&root)
+        .arg("--queue")
+        .arg(&queue)
+        .arg("--no-auto-reconnect")
+        .arg("--session-store")
+        .arg(store("session.toml"))
+        .arg("--settings-store")
+        .arg(store("settings.toml"))
+        .arg("--hotlist-store")
+        .arg(store("hotlist.toml"))
+        .arg("--connections-store")
+        .arg(store("connections.toml"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut child.stdin.take().unwrap(),
+        b"exec select.pattern {\"pattern\":\"held\"}\nexec file.delete_permanent {\"confirmed\":true}\n",
+    )
+    .unwrap();
+    let output = child.wait_with_output().unwrap();
+
+    assert!(!output.status.success(), "{output:?}");
+    let text = stderr(&output);
+    assert!(
+        text.contains("read-only") && text.contains("resolve-read-only"),
+        "{text}"
+    );
+    assert!(!text.contains("collision"), "{text}");
+    assert!(file.exists());
+    assert!(job(&queue).decisions.is_some_and(|decisions| matches!(
+        decisions,
+        quickthorn_api::ParkedDecisions::ReadOnly(_)
+    )));
+    set_read_only(&file, false);
+}

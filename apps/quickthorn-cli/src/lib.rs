@@ -7843,11 +7843,7 @@ fn settle_workspace_queue(
             ));
         }
         if info.state == JobState::AwaitingDecision {
-            detail.push_str(
-                "\n  a keystroke's file operation asks about a collision, and a script \
-                 has nobody to ask — copy into an empty destination, or use \
-                 `quickthorn-cli copy --on-conflict`",
-            );
+            detail.push_str(parked_script_hint(info));
         }
         return Err(CliError::Msg(detail));
     }
@@ -7855,6 +7851,22 @@ fn settle_workspace_queue(
     // queue has had whatever it had to say said.
     *reported_through = jobs.iter().map(|info| info.id).max().or(*reported_through);
     Ok(())
+}
+
+/// Why a scripted session cannot finish a parked job, in the words of the question it parked on.
+fn parked_script_hint(info: &JobInfo) -> &'static str {
+    if matches!(
+        info.decisions,
+        Some(quickthorn_api::ParkedDecisions::ReadOnly(_))
+    ) {
+        "\n  a keystroke's permanent delete asks about a read-only item, and a script has \
+         nobody to ask — answer it with `quickthorn-cli queue resolve-read-only`, or use \
+         `quickthorn-cli delete --delete-read-only`"
+    } else {
+        "\n  a keystroke's file operation asks about a collision, and a script \
+         has nobody to ask — copy into an empty destination, or use \
+         `quickthorn-cli copy --on-conflict`"
+    }
 }
 
 /// `tab`'s window through `Query::ListWindow`, resolved via

@@ -28,4 +28,4 @@
 
 ## 7. Product loop
 
-- [ ] 7.1 Write `openspec/changes/delete-read-only-and-share-trash/e2e/read-only-delete.ps1` (prints `READONLY-LOOP-OK` only after asserting the files are gone) and run the product loop through `quickthorn-cli` against real files on Windows: a folder with read-only files deleted via a workspace session parks, `queue resolve-read-only --decision delete --all` removes everything; `delete --yes` without the flag leaves the read-only file and reports it read-only; verify with a green `forge e2e run`.
+- [x] 7.1 Write `openspec/changes/delete-read-only-and-share-trash/e2e/read-only-delete.ps1` (prints `READONLY-LOOP-OK` only after asserting the files are gone) and run the product loop through `quickthorn-cli` against real files on Windows: a folder with read-only files deleted via a workspace session parks, `queue resolve-read-only --decision delete --all` removes everything; `delete --yes` without the flag leaves the read-only file and reports it read-only; verify with a green `forge e2e run`.
