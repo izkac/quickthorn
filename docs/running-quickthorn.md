@@ -281,7 +281,7 @@ quickthorn-cli delete C:\Temp\demo --recursive --yes --delete-read-only
 Linux and macOS delete a read-only file from a writable folder without refusing, so none of this
 applies there: no item is kept and no question is asked.
 
-A permanent delete started from `file.delete_permanent` (or the no-trash part of `file.trash`,
+On Windows, a permanent delete started from `file.delete_permanent` (or the no-trash part of `file.trash`,
 below) asks instead. The job waits on a read-only question that names the item and says whether it
 is a file or a folder; `queue show` prints it as a `read_only path=… kind=file|folder
 decisions=delete,skip` line. Answer it with `queue resolve-read-only <JOB> --decision delete|skip`:

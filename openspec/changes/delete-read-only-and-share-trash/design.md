@@ -73,3 +73,15 @@ Additive fields with defaults; no journal migration. Rollback: an older build re
 journal ignores unknown fields only if the journal format tolerates them — the new fields use
 `#[serde(default, skip_serializing_if)]` so a job with the default policy serializes exactly
 as before.
+
+## Known limitation (DEFERRED)
+
+A stale read-only question can survive a step that stops for another reason. In a parallel delete
+batch, one slice may ask about a read-only item (which halts the batch) while another slice running
+at the same time has already returned an ordinary failure under `ErrorPolicy::Ask`. The batch then
+parks on the failure, and `goes_on` (`crates/quickthorn-ops/src/engine_read_only.rs`) skips `park`
+because the step returned `keep_going == false`, so `State::asked` is not cleared. If the read-only
+item's flag is cleared before the failure is answered, the job later parks once on a question about
+an item that was already deleted; any answer lets it continue. Fix: clear `asked` when `goes_on`
+gets `keep_going == false`. Left open because the path depends on timing between slices and no
+deterministic failing test was found.
