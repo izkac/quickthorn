@@ -12,6 +12,8 @@ export function QueueConflictCard(props: { job: JobInfo | null | undefined; queu
       onResolveNamed={(name, observed) => props.queue.resolveConflictNamed(observed.id, name, observed.generation)}
       onElevate={props.queue.requestElevation}
       onResolveFailure={(decision, observed) => props.queue.resolveFailure(observed.id, decision, observed.generation)}
+      onResolveReadOnly={(decision, applyToAll, observed) => props.queue.resolveReadOnly(observed.id, decision, applyToAll, observed.generation)}
+      onCancel={(observed) => props.queue.cancelJob(observed.id)}
     />
   );
 }

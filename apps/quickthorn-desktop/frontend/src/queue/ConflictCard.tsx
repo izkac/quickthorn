@@ -5,11 +5,12 @@ import type { QueueDispatchFn } from "./store";
  */
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 
-import type { ConflictDecision, FailureDecision, JobInfo } from "../generated/api";
+import type { ConflictDecision, FailureDecision, JobInfo, ReadOnlyDecision } from "../generated/api";
 import { claimsBrowserAccelerator } from "../keys/keyboardRoute";
-import { conflictQuestionOpen, formatConflictBody } from "./conflict";
+import { conflictQuestionOpen, formatConflictBody, readOnlyOf } from "./conflict";
 import { CollisionComparison } from "./CollisionComparison";
 import { FailureQuestion } from "./FailureQuestion";
+import { ReadOnlyQuestion } from "./ReadOnlyQuestion";
 
 const DECISIONS: ConflictDecision[] = ["Skip", "Overwrite", "OverwriteOlder", "Rename", "Fail"];
 const LABELS: Record<ConflictDecision, string> = { Skip: "Skip", Overwrite: "Overwrite", OverwriteOlder: "Overwrite older", Rename: "Rename automatically", Fail: "Leave as error" };
@@ -23,6 +24,8 @@ export interface ConflictCardProps {
   onResolveNamed?: (name: string, observed: JobInfo) => Promise<void>;
   onElevate?: QueueDispatchFn;
   onResolveFailure?: (decision: FailureDecision, observed: JobInfo) => Promise<void>;
+  onResolveReadOnly?: (decision: ReadOnlyDecision, applyToAll: boolean, observed: JobInfo) => Promise<void>;
+  onCancel?: (observed: JobInfo) => Promise<void>;
 }
 
 export function ConflictCard(props: ConflictCardProps) {
@@ -148,6 +151,8 @@ export function ConflictCard(props: ConflictCardProps) {
           window.addEventListener("keydown", redirect, true);
           onCleanup(() => window.removeEventListener("keydown", redirect, true));
         });
+        const readOnly = readOnlyOf(job) !== undefined;
+        const kind = job.parked_failure ? "Failure" : readOnly ? "Read-only" : "Conflict";
         return (
           <div
             class="conflict-card"
@@ -155,7 +160,7 @@ export function ConflictCard(props: ConflictCardProps) {
             tabindex="-1"
             role="dialog"
             aria-modal="false"
-            aria-label={job.parked_failure ? "Failure decision" : "Conflict decision"}
+            aria-label={`${kind} decision`}
             data-job-id={job.id}
             onFocusIn={() => { ownedFocus = true; }}
             onFocusOut={event => {
@@ -166,7 +171,7 @@ export function ConflictCard(props: ConflictCardProps) {
             onKeyDown={(e) => onCardKey(e, e.currentTarget)}
           >
             <header class="conflict-card__header">
-              <h2 class="conflict-card__title">{job.parked_failure ? "Failure" : "Conflict"} — job #{job.id}</h2>
+              <h2 class="conflict-card__title">{kind} — job #{job.id}</h2>
               <button
                 type="button"
                 class="conflict-card__dismiss"
@@ -176,6 +181,10 @@ export function ConflictCard(props: ConflictCardProps) {
                 Dismiss
               </button>
             </header>
+            <Show when={!readOnly} fallback={<>
+              <ReadOnlyQuestion job={job} onResolve={props.onResolveReadOnly} onCancel={props.onCancel} onPending={keepFocusWhilePending} />
+              <p class="conflict-card__body">S Skip · A Skip all · Esc Dismiss</p>
+            </>}>
             <Show when={job.parked_failure} fallback={<>
             <p class="conflict-card__body">{formatConflictBody(collision())}</p>
             <Show when={collision()}>{(facts) => <CollisionComparison collision={facts()} compact />}</Show>
@@ -244,6 +253,7 @@ export function ConflictCard(props: ConflictCardProps) {
             <Show when={error()}>{(text) => <p class="conflict-card__body" role="alert">{text()}</p>}</Show>
             </>}>
               <FailureQuestion onElevate={props.onElevate} job={job} onResolve={props.onResolveFailure} onPending={keepFocusWhilePending} />
+            </Show>
             </Show>
           </div>
         );

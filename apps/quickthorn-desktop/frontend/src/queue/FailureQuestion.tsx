@@ -1,7 +1,8 @@
 import type { QueueDispatchFn } from "./store";
 import { ElevationOffer } from "./ElevationOffer";
 import { displayPath, displayPathText } from "../nativePath";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
+import { createQuestionAnswer } from "./questionAnswer";
 import type { FailureDecision, JobInfo } from "../generated/api";
 
 const ACTIONS: [FailureDecision, string, "retry" | "skip" | "skip_all" | "abort"][] = [
@@ -21,16 +22,7 @@ export function FailureQuestion(props: {
   return <Show when={observation()} keyed>{(job) => {
     const failure = job.parked_failure!;
     const choices = job.decisions && "Failure" in job.decisions ? job.decisions.Failure : undefined;
-    const [busy, setBusy] = createSignal(false);
-    const [error, setError] = createSignal<string>();
-    async function answer(decision: FailureDecision) {
-      if (busy() || !props.onResolve) return;
-      props.onPending?.();
-      setBusy(true); setError(undefined);
-      try { await props.onResolve(decision, job); }
-      catch (err) { setError(err instanceof Error ? err.message : String(err)); }
-      finally { setBusy(false); }
-    }
+    const { busy, error, run } = createQuestionAnswer(props.onPending);
     return <section aria-label="Parked failure" class="conflict-card__failure">
       <p class="conflict-card__body">{displayPathText(failure.reason)}</p>
       <p class="collision-comparison__path">Source: {failure.source == null ? "Unavailable" : displayPath(failure.source)}</p>
@@ -42,7 +34,7 @@ export function FailureQuestion(props: {
       <ElevationOffer job={job} dispatch={props.onElevate} facts={choices?.retry_elevated ? failure.elevation : undefined} />
       <div class="conflict-card__decisions">
         <For each={ACTIONS.filter(([, , key]) => choices?.[key] === "Available" && props.onResolve)}>{([decision, label]) =>
-          <button type="button" class="conflict-card__btn" data-decision={decision} disabled={busy()} aria-busy={busy()} onClick={() => void answer(decision)}>{label}</button>
+          <button type="button" class="conflict-card__btn" data-decision={decision} disabled={busy()} aria-busy={busy()} onClick={() => void run(() => props.onResolve!(decision, job))}>{label}</button>
         }</For>
       </div>
       <Show when={error()}>{(text) => <p class="conflict-card__body" role="alert">{text()}</p>}</Show>

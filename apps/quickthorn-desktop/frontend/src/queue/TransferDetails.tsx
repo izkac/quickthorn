@@ -10,7 +10,7 @@ import { ElevationOffer, outcomeText } from "./ElevationOffer";
 import { displayPath, displayPathText } from "../nativePath";
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onMount } from "solid-js";
 
-import type { FailureDecision, FileOutcomeWindow, JobInfo, Observation, ProviderRecoveryRef } from "../generated/api";
+import type { FailureDecision, ReadOnlyDecision, FileOutcomeWindow, JobInfo, Observation, ProviderRecoveryRef } from "../generated/api";
 import { PHOSPHOR_VIEWBOX, phosphorPaths } from "../icons/phosphor";
 import { closeShellDialog } from "../overlays/dialog";
 import { Glyph } from "../overlays/Glyph";
@@ -21,6 +21,7 @@ import { ArchiveTestResult } from "../keys/ArchiveTestResultDialog";
 import { archiveTestReport } from "../keys/archiveTestResults";
 import { CollisionComparison } from "./CollisionComparison";
 import { FailureQuestion } from "./FailureQuestion";
+import { ReadOnlyQuestion } from "./ReadOnlyQuestion";
 import { parseSpeedLimit, speedLimitInputText, speedLimitText } from "../transferOptions";
 import { transferFacts } from "./transferFacts";
 import { controlsFor, type JobAction } from "./controls";
@@ -60,6 +61,8 @@ export interface TransferDetailsProps {
   onAction: (job: JobInfo, action: JobAction) => void;
   onElevate?: QueueDispatchFn;
   onResolveFailure?: (decision: FailureDecision, observed: JobInfo) => Promise<void>;
+  onResolveReadOnly?: (decision: ReadOnlyDecision, applyToAll: boolean, observed: JobInfo) => Promise<void>;
+  onCancelReadOnly?: (observed: JobInfo) => Promise<void>;
   onLoadFileOutcomes: (jobId: number, offset: number, len: number) => void;
   onNeedJobErrors: (jobId: number, offset?: number) => void;
   onAcknowledgeIssues: (jobId: number, version: number) => void;
@@ -324,6 +327,7 @@ export function TransferDetails(props: TransferDetailsProps) {
           </section>
         }</Show>
         <FailureQuestion onElevate={props.onElevate} job={props.job} onResolve={props.onResolveFailure} />
+        <ReadOnlyQuestion job={props.job} onResolve={props.onResolveReadOnly} onCancel={props.onCancelReadOnly} />
         <Show when={props.job.parked_on}>{(facts) => <CollisionComparison collision={facts()} />}</Show>
         <Show when={actionError() || props.pending?.error}>
           {error => <div class="transfer-details__error" role="alert">{error()}</div>}

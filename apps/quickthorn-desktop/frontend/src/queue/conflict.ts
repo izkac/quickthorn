@@ -46,9 +46,14 @@ export function formatConflictBody(collision: JobConflict | null | undefined): s
   return `${what} named “${conflictName(collision.target)}” already exists in ${displayPath(conflictFolder(collision.target))}.`;
 }
 
+/** The read-only question `job` is parked on, if any. */
+export function readOnlyOf(job: JobInfo) {
+  return job.decisions && "ReadOnly" in job.decisions ? job.decisions.ReadOnly : undefined;
+}
+
 /** Whether the card shows a question for `job` — the same rule the card renders by. */
 export function conflictQuestionOpen(job: JobInfo | null | undefined): boolean {
-  return job?.state === "AwaitingDecision" && (job.parked_on != null || job.parked_failure != null || (job.decisions != null && "ArchivePassword" in job.decisions));
+  return job?.state === "AwaitingDecision" && (job.parked_on != null || job.parked_failure != null || (job.decisions != null && "ArchivePassword" in job.decisions) || readOnlyOf(job) != null);
 }
 
 export function createConflictFocus(): ConflictFocus {

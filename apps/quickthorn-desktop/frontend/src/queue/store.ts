@@ -13,6 +13,7 @@ import type {
   Command,
   ConflictDecision,
   FailureDecision,
+  ReadOnlyDecision,
   FileOutcomeWindow,
   JobErrorWindow,
   JobInfo,
@@ -183,6 +184,7 @@ export interface QueueStore {
   dismissConflict: () => void;
   resolveConflictNamed: (jobId: number, name: string, expectedGeneration: number) => Promise<void>;
   resolveFailure: (jobId: number, decision: FailureDecision, expectedGeneration: number) => Promise<void>;
+  resolveReadOnly: (jobId: number, decision: ReadOnlyDecision, applyToAll: boolean, expectedGeneration: number) => Promise<void>;
   reopenConflict: (jobId: number) => void;
 }
 
@@ -787,6 +789,11 @@ export function createQueueStore(deps: {
     clearAnsweredQuestion(jobId, expectedGeneration);
   }
 
+  async function resolveReadOnly(jobId: number, decision: ReadOnlyDecision, applyToAll: boolean, expectedGeneration: number): Promise<void> {
+    await send({ ResolveReadOnly: { job: jobId, decision, apply_to_all: applyToAll, expected_generation: expectedGeneration } });
+    clearAnsweredQuestion(jobId, expectedGeneration);
+  }
+
   return {
     jobs,
     undo,
@@ -859,6 +866,7 @@ export function createQueueStore(deps: {
     resolveConflict,
     resolveConflictNamed,
     resolveFailure,
+    resolveReadOnly,
     dismissConflict: () => conflict.dismiss(),
     reopenConflict: (jobId) => conflict.reopen(jobId),
   };

@@ -14,6 +14,7 @@
  * fetch, called only for the at-most-two jobs a band mode names).
  */
 import { displayPathText } from "../nativePath";
+import { readOnlyOf } from "./conflict";
 import type { JobInfo, Observation, ProviderRecoveryRef, QueueStateCounts } from "../generated/api";
 import type { PhosphorIconName } from "../icons/phosphor";
 import { formatBytes } from "../panel/format";
@@ -112,6 +113,8 @@ export function waitingCopy(ref: ProviderRecoveryRef): WaitingCopy {
 /** "notes.txt already exists" — OPERATIONS.md's Awaiting decision example. */
 export function conflictReason(job: JobInfo): string | undefined {
   if (job.parked_failure) return displayPathText(job.parked_failure.reason);
+  const readOnly = readOnlyOf(job);
+  if (readOnly) return `${basename(readOnly.path)} is read-only`;
   const target = job.parked_on?.target;
   return target ? `${basename(target)} already exists` : undefined;
 }

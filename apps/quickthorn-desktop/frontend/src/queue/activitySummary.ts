@@ -7,6 +7,7 @@
  * The component keeps the rendering; the wording lives here.
  */
 import type { JobInfo } from "../generated/api";
+import { readOnlyOf } from "./conflict";
 
 /**
  * Every verb `quickthorn-ops` can emit, not the four the strip happened to cover.
@@ -108,6 +109,7 @@ export function stateNote(job: JobInfo): string | undefined {
     case "Paused":
       return "Paused";
     case "AwaitingDecision":
+      if (readOnlyOf(job)) return "Waiting on a read-only item";
       return job.decisions && "ArchivePassword" in job.decisions ? "Waiting for archive password" : "Waiting on a conflict";
     case "CompletedWithErrors":
       if (job.failure_count === 0) return `Finished · ${job.skipped} skipped`;

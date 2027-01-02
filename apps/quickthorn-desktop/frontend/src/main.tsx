@@ -8343,6 +8343,8 @@ function App(props: AppProps) {
                   }}
                   onElevate={queue.requestElevation}
                   onResolveFailure={(decision, observed) => queue.resolveFailure(observed.id, decision, observed.generation)}
+                  onResolveReadOnly={(decision, all, observed) => queue.resolveReadOnly(observed.id, decision, all, observed.generation)}
+                  onCancelReadOnly={(observed) => queue.cancelJob(observed.id)}
                   onLoadFileOutcomes={(id, offset, len) => {
                     void queue.refreshFileOutcomeWindow(id, offset, len).catch(() => {
                       // Best-effort: the dialog keeps the last honest page.
