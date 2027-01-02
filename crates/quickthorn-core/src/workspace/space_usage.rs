@@ -1160,6 +1160,8 @@ mod tests_3_2 {
         mounts.mount(VPath::root(), provider);
         let mut ws = Workspace::new(mounts, vp("/r"), vp("/r")).expect("ws");
         wait_listing_complete(&mut ws, PaneSide::Left);
+        // The right pane reads /r too; a late read would land in the cleared log.
+        wait_listing_complete(&mut ws, PaneSide::Right);
 
         ws.calculate_all_dir_sizes().expect("start scan");
         assert!(ws.wait_usage_settled(Duration::from_secs(5)));

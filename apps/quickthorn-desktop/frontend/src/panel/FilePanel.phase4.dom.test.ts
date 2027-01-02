@@ -66,6 +66,37 @@ it("double-click sends the clicked row's entry token so core can follow it", asy
   expect(panel.activate).toHaveBeenCalledWith(expect.objectContaining({ index: 1, source_id: 7, generation: 1, entry_token: "t-apple" }));
 });
 
+/** What the browser sends for one click: a dblclick follows only click number two. */
+function nativeClick(row: HTMLElement, detail: number) {
+  row.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+  if (detail === 2) row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail }));
+}
+
+it.each([
+  ["counted on", [1, 2, 3, 4, 5, 6]],
+  ["capped at three", [1, 2, 3, 3, 3, 3]],
+])("rapid clicks on the parent row go up once per two clicks (%s)", async (_name, details) => {
+  const panel = mount(); await settle();
+  const row = panel.host.querySelector<HTMLElement>(".row--parent")!;
+  const ups = details.map(detail => { nativeClick(row, detail); return panel.activate.mock.calls.length; });
+  expect(ups).toEqual([0, 1, 1, 2, 2, 3]);
+  expect(panel.activate).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0, source_id: 7, tab: 3 }));
+});
+
+it("rapid clicks on a file open it once, and a leftover click does not count for the parent row", async () => {
+  current = { ...current, total: 1, rows: [parent, apple] };
+  const panel = mount(); await settle();
+  const up = panel.host.querySelector<HTMLElement>(".row--parent")!;
+  const file = panel.host.querySelector<HTMLElement>('.row[aria-label="apple.txt"]')!;
+  [1, 2, 3, 4].forEach(detail => nativeClick(file, detail));
+  expect(panel.activate).toHaveBeenCalledTimes(1);
+  [1, 2, 3].forEach(detail => nativeClick(up, detail));
+  expect(panel.activate).toHaveBeenCalledTimes(2);
+  [1, 2].forEach(detail => nativeClick(file, detail));
+  nativeClick(up, 3);
+  expect(panel.activate).toHaveBeenCalledTimes(3);
+});
+
 it("phase4 retains an actionable parent row above the empty-folder hint", async () => {
   const panel = mount(); await settle();
   const row = panel.host.querySelector<HTMLElement>(".row--parent");
