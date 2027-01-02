@@ -167,6 +167,38 @@ mod delete {
         assert!(matches!(failed[0].error, VfsError::Io { .. }));
     }
 
+    /// Review finding: "Retry failed files" must keep the job's read-only
+    /// policy, as it keeps its conflict and error policies.
+    #[test]
+    fn a_retry_keeps_the_read_only_policy() {
+        let path = "/notes/plan.txt";
+        // Not read-only yet: the first job fails for an unrelated reason.
+        let vfs = fixture(&["/notes"], &[path], &[], 1);
+        vfs.schedule(
+            FaultRule::fail(
+                OpKind::Delete,
+                VfsError::Io {
+                    message: "the disk went away".into(),
+                },
+            )
+            .on_path(&vp(path)),
+        );
+        let queue = queue(&vfs);
+        let id = delete(&queue.engine, &[path], false, ReadOnlyPolicy::Delete);
+        assert_eq!(queue.engine.wait(id), Some(JobState::CompletedWithErrors));
+        // Before the retry the disk is back and the file became read-only.
+        vfs.clear_faults();
+        set_read_only(&vfs, path, true);
+        let RetryOutcome::Submitted { job: retry, .. } =
+            queue.engine.retry_failed(id, false).expect("retry")
+        else {
+            panic!("the failed delete must be retryable");
+        };
+        // Delete policy carried over: removed. Fail would keep it, read-only.
+        assert_eq!(queue.engine.wait(retry), Some(JobState::Completed));
+        assert!(!exists(&vfs, path));
+    }
+
     #[test]
     fn other_access_denied_failures_keep_their_evidence_and_ask_nothing() {
         let path = "/notes/plan.txt";

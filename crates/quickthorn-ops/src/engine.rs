@@ -6040,7 +6040,7 @@ impl Engine {
     /// its submission, first checks where each file is now (see
     /// [`Self::renames_left`]). Submitting uses the regular queue and journal.
     pub fn retry_failed(&self, original: JobId, dry_run: bool) -> Result<RetryOutcome> {
-        let (rebuilt, covered, conflict_policy, error_policy, total) = {
+        let (rebuilt, covered, conflict_policy, error_policy, read_only_policy, total) = {
             let jobs = lock(&self.shared.jobs);
             let Some(record) = jobs.get(&original.get()) else {
                 return Ok(RetryOutcome::Refused(RetryRefusal::NotInHistory));
@@ -6064,6 +6064,8 @@ impl Engine {
                 covered,
                 record.spec.conflict_policy,
                 record.spec.error_policy,
+                // Holds a standing answer too: `resolve_read_only` rewrites it.
+                record.spec.read_only_policy,
                 record.failure_count(),
             )
         };
@@ -6105,7 +6107,7 @@ impl Engine {
             // Verify, speed limit and filters are not carried over: a retry
             // names each failed item exactly, often across several folders.
             transfer_options: crate::TransferOptions::default(),
-            read_only_policy: quickthorn_api::ReadOnlyPolicy::default(),
+            read_only_policy,
         };
         let job = self.submit(spec)?;
         // Retrying is acting on the failures: the original no longer needs

@@ -5351,7 +5351,7 @@ fn read_records_through(path: &Path, limit: Option<u64>, max_format: u32) -> Res
                 ),
             });
         }
-        check_delete_formats(&record, format_version, path)?;
+        check_delete_formats(record, format_version, path)?;
         if format_version < ELEVATION_FORMAT_VERSION && record.requires_elevation_format() {
             return Err(OpsError::Journal {
                 message: format!(
