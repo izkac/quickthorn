@@ -195,6 +195,12 @@ fn merge_fields(settings: &mut Settings, command: Command) -> Result<()> {
     if let Some(accent) = dock.accent {
         settings.ui.accent = crate::settings::parse_accent(&accent)?;
     }
+    if let Some(format) = dock.date_format {
+        settings.ui.date_format = crate::settings::parse_date_format(&format)?;
+    }
+    if let Some(format) = dock.time_format {
+        settings.ui.time_format = crate::settings::parse_time_format(&format)?;
+    }
     if let Some(theme) = dock.system_dark_theme {
         settings.ui.system_dark_theme = crate::settings::parse_system_dark_theme(&theme)?;
     }

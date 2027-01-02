@@ -81,6 +81,8 @@ import { AccentColorSetting } from "./AccentColorSetting";
 import { SampleListing } from "./SampleListing.tsx";
 import { IconSettings } from "./IconSettings";
 import { FolderTreeSettingRow } from "./FolderTreeSettingRow";
+import { DateTimeSettings } from "./DateTimeSettings";
+import { applyDateTimeFormat } from "../dateTimeFormat";
 import { dispatch } from "../coreCommandGateway";
 
 /** Pictured segment order — not DENSITY_OPTIONS insertion order. */
@@ -264,6 +266,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
       .then(({ ui }) => {
         // One update, so the device-dark row appears with its stored value.
         batch(() => {
+          applyDateTimeFormat(ui);
           setAccent(ui.accent ?? "brass");
           setTheme(ui.theme);
           controller.initialize(ui.theme);
@@ -635,6 +638,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
         </Show>
       </div>
       <Show when={iconSizeError()}>{(text) => <p class="shell-overlay__error">{text()}</p>}</Show>
+      <DateTimeSettings trackWrite={track} />
       <details class="appearance-more">
         <summary class="appearance-more__summary">Rows, icons and more</summary>
         <IconSettings trackWrite={track} />

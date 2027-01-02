@@ -1064,6 +1064,41 @@ fn appearance_custom_accent_entry_refusal_and_cancel() {
 }
 
 #[test]
+fn date_and_time_formats_save_change_dates_and_reset() {
+    let root = fixture();
+    let mut app = open_appearance(
+        root.path(),
+        "version = 1\n[ui]\ndate_format = \"YY/MM/DD\"\n",
+        (true, false),
+    );
+    focus_field(&mut app, "Date format");
+    let field = field_of(&render_screen(&mut app, 80, 24), "Date format");
+    assert!(
+        field.starts_with("Date format YY/MM/DD (26/09/06) "),
+        "{field}"
+    );
+    assert_eq!(crate::presentation::modified(Some(0)), "70/01/01");
+    // A custom pattern steps to Standard, then to the first named pattern.
+    app.handle_key(key(KeyCode::Enter));
+    app.handle_key(key(KeyCode::Enter));
+    assert_eq!(load_settings(&app).ui.date_format, "DD.MM.YYYY");
+    assert_eq!(crate::presentation::modified(Some(0)), "01.01.1970");
+
+    focus_field(&mut app, "Time format");
+    app.handle_key(key(KeyCode::Enter));
+    assert_eq!(load_settings(&app).ui.time_format.as_str(), "12h");
+    assert_eq!(crate::presentation::time_of_day(50_700, false), "02:05 PM");
+
+    app.handle_key(key(KeyCode::Char('0')));
+    app.handle_key(key(KeyCode::Up));
+    app.handle_key(key(KeyCode::Char('0')));
+    let reset = load_settings(&app).ui;
+    assert_eq!(reset.date_format, "standard");
+    assert_eq!(reset.time_format.as_str(), "24h");
+    assert_eq!(crate::presentation::modified(Some(0)), "1970-01-01");
+}
+
+#[test]
 fn appearance_look_fields_are_found_by_search() {
     let root = fixture();
     for (query, label) in [
@@ -1077,6 +1112,8 @@ fn appearance_look_fields_are_found_by_search() {
         ("color", "Accent color"),
         ("theme color", "Accent color"),
         ("ui.system_dark_theme", "System dark theme"),
+        ("ui.date_format", "Date format"),
+        ("clock", "Time format"),
     ] {
         let mut app = open_appearance(root.path(), "version = 1\n", (true, false));
         type_text(&mut app, query);

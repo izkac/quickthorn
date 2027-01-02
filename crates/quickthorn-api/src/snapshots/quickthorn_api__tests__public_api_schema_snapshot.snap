@@ -6848,6 +6848,13 @@ expression: rendered
                     "null"
                   ]
                 },
+                "date_format": {
+                  "description": "`[ui] date_format` — `standard` or a pattern such as `DD.MM.YYYY`. Core validates the value.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "default_column_set": {
                   "description": "`[ui] default_column_set` — `default | media | permissions | git`.",
                   "type": [
@@ -7278,6 +7285,13 @@ expression: rendered
                 },
                 "thumbnail_size": {
                   "description": "`[ui] thumbnail_size` — `small | medium | large`. Core validates the choice.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time_format": {
+                  "description": "`[ui] time_format` — `24h | 12h`. Core validates the choice.",
                   "type": [
                     "string",
                     "null"
@@ -39120,6 +39134,14 @@ expression: rendered
         }
       }
     },
+    "TimeFormat": {
+      "description": "The clock used for times of day (`[ui] time_format`).",
+      "type": "string",
+      "enum": [
+        "24h",
+        "12h"
+      ]
+    },
     "TimelineGroup": {
       "description": "Calendar group for one entry in a Timeline window.",
       "type": "string",
@@ -40400,6 +40422,11 @@ expression: rendered
             }
           ]
         },
+        "date_format": {
+          "description": "How dates look: `standard`, or a pattern such as `DD.MM.YYYY`.",
+          "default": "standard",
+          "type": "string"
+        },
         "default_column_set": {
           "description": "Column set a new tab starts with; default `default`.",
           "default": "default",
@@ -40576,6 +40603,15 @@ expression: rendered
           "allOf": [
             {
               "$ref": "#/definitions/ThumbnailSize"
+            }
+          ]
+        },
+        "time_format": {
+          "description": "The clock used for every time of day; default `24h`.",
+          "default": "24h",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TimeFormat"
             }
           ]
         },

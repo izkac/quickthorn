@@ -162,6 +162,7 @@ import { executePaletteCommand, loadAllCommands } from "./overlays/palette";
 import { PaletteOverlay } from "./overlays/PaletteOverlay";
 import { DropConfirmDialog, type DropQuestion } from "./overlays/DropConfirmDialog";
 import { applyTcCompat, tcCompat } from "./tcCompat";
+import { applyDateTimeFormat } from "./dateTimeFormat";
 const HelpOverlay = lazy(() => import("./overlays/HelpOverlay").then((m) => ({ default: m.HelpOverlay })));
 import {
   createHelpFocusRestorer,
@@ -552,6 +553,7 @@ async function loadAndApplyTheme(): Promise<SettingsSnapshot | null> {
       applyRowHover(result.Settings.ui.row_hover ?? true);
       applyRowHoverColor(result.Settings.ui.row_hover_color ?? "subtle");
       applyTcCompat(result.Settings);
+      applyDateTimeFormat(result.Settings.ui);
       return result.Settings;
     }
     // The bridge answered a different query than the one asked (see
@@ -1280,6 +1282,7 @@ function App(props: AppProps) {
       setDockEnabled(settings.ui.command_dock ?? true);
       setContextMenuMode(settings.ui.context_menu ?? "quickthorn");
       applyTcCompat(settings);
+      applyDateTimeFormat(settings.ui);
       setMouseBackButton(settings.ui.mouse_back_button ?? "previous");
       setClipboardSettings(settings.clipboard);
       dock.refreshState(value => value + 1);

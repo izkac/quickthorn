@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use quickthorn_api::{
     ArchivePasswordRetention, BackgroundChoice, CmdlineSettingsUpdate, Command, DensityChoice,
     FindIndexSetting, IconSizeChoice, KeymapPreset, PerformanceSettingsUpdate, SettingsSnapshot,
-    SortDirection, SortKey, SystemDarkTheme, ThemeChoice, ViewerDefaultMode, WriteMode,
+    SortDirection, SortKey, SystemDarkTheme, ThemeChoice, TimeFormat, ViewerDefaultMode, WriteMode,
 };
 use quickthorn_core::{parse_accent, ACCENT_PRESETS};
 use ratatui::layout::Rect;
@@ -114,6 +114,8 @@ enum FieldId {
     Style,
     Accent,
     SystemDarkTheme,
+    DateFormat,
+    TimeFormat,
     FileColors,
     Preset,
     QuickSearch,
@@ -145,6 +147,8 @@ struct Edits {
     background: Option<BackgroundChoice>,
     accent: Option<String>,
     system_dark_theme: Option<SystemDarkTheme>,
+    date_format: Option<String>,
+    time_format: Option<TimeFormat>,
     offer_elevated_retry: Option<bool>,
     index_default: Option<FindIndexSetting>,
     archive_passwords: Option<ArchivePasswordRetention>,
@@ -422,6 +426,14 @@ impl SettingsScreen {
             }
             KeyCode::Char('0') if self.focused_id() == Some(FieldId::SystemDarkTheme) => {
                 self.edits.system_dark_theme = Some(SystemDarkTheme::default());
+                return SettingsAction::Save;
+            }
+            KeyCode::Char('0') if self.focused_id() == Some(FieldId::DateFormat) => {
+                self.edits.date_format = Some(DATE_FORMATS[0].into());
+                return SettingsAction::Save;
+            }
+            KeyCode::Char('0') if self.focused_id() == Some(FieldId::TimeFormat) => {
+                self.edits.time_format = Some(TimeFormat::default());
                 return SettingsAction::Save;
             }
             KeyCode::Char('0') if self.focused_id() == Some(FieldId::VerifyCopies) => {
@@ -732,6 +744,31 @@ impl SettingsScreen {
                 self.edits.system_dark_theme = Some(match current {
                     SystemDarkTheme::Dark => SystemDarkTheme::NightQuickthorn,
                     SystemDarkTheme::NightQuickthorn => SystemDarkTheme::Dark,
+                });
+                return SettingsAction::Save;
+            }
+            Some(FieldId::DateFormat) => {
+                let Some(snapshot) = &self.loaded else {
+                    return SettingsAction::Stay;
+                };
+                let ui = &snapshot.ui;
+                let current = self.edits.date_format.as_ref().unwrap_or(&ui.date_format);
+                // A custom pattern goes back to the first choice.
+                let next = DATE_FORMATS
+                    .iter()
+                    .position(|format| format == current)
+                    .map_or(0, |index| (index + 1) % DATE_FORMATS.len());
+                self.edits.date_format = Some(DATE_FORMATS[next].into());
+                return SettingsAction::Save;
+            }
+            Some(FieldId::TimeFormat) => {
+                let Some(snapshot) = &self.loaded else {
+                    return SettingsAction::Stay;
+                };
+                let current = self.edits.time_format.unwrap_or(snapshot.ui.time_format);
+                self.edits.time_format = Some(match current {
+                    TimeFormat::Hours24 => TimeFormat::Hours12,
+                    TimeFormat::Hours12 => TimeFormat::Hours24,
                 });
                 return SettingsAction::Save;
             }
@@ -1070,6 +1107,14 @@ fn matches_query(field: &Field, query: &str) -> bool {
             ]
             .iter()
             .any(|word| word.contains(&query)))
+        || (field.id == FieldId::DateFormat
+            && ["ui.date_format", "day", "month", "year", "iso"]
+                .iter()
+                .any(|word| word.contains(&query)))
+        || (field.id == FieldId::TimeFormat
+            && ["ui.time_format", "clock", "24-hour", "12-hour", "am/pm"]
+                .iter()
+                .any(|word| word.contains(&query)))
         || (field.id == FieldId::FileColors
             && [
                 "file colors",
@@ -1189,6 +1234,24 @@ fn accent_label(accent: &str, background: BackgroundChoice) -> String {
     }
 }
 
+/// The choices Enter steps through. Settings files and the command line take any
+/// order and separator.
+const DATE_FORMATS: [&str; 5] = [
+    "standard",
+    "DD.MM.YYYY",
+    "DD/MM/YYYY",
+    "MM/DD/YYYY",
+    "YYYY-MM-DD",
+];
+
+fn date_format_label(format: &str) -> String {
+    let example = crate::presentation::date_in(format, 2026, 9, 6);
+    match format {
+        "standard" => format!("Standard ({example})"),
+        pattern => format!("{pattern} ({example})"),
+    }
+}
+
 fn appearance_fields(snapshot: &SettingsSnapshot, edits: &Edits) -> Vec<Field> {
     let ui = &snapshot.ui;
     let theme = edits.theme.unwrap_or(ui.theme);
@@ -1225,6 +1288,22 @@ fn appearance_fields(snapshot: &SettingsSnapshot, edits: &Edits) -> Vec<Field> {
             label: "System dark theme",
             value: theme_label(system_dark, background).into(),
             note: "Used by the desktop app when Theme is System and the device is dark.",
+        },
+        Field {
+            id: FieldId::DateFormat,
+            label: "Date format",
+            value: date_format_label(edits.date_format.as_ref().unwrap_or(&ui.date_format)),
+            note: "Used for every date in lists and dialogs.",
+        },
+        Field {
+            id: FieldId::TimeFormat,
+            label: "Time format",
+            value: match edits.time_format.unwrap_or(ui.time_format) {
+                TimeFormat::Hours24 => "24-hour (14:05)",
+                TimeFormat::Hours12 => "12-hour (02:05 PM)",
+            }
+            .into(),
+            note: "Used for every time in lists and dialogs.",
         },
         Field {
             id: FieldId::Display,
@@ -1969,6 +2048,8 @@ impl SettingsScreen {
                     .edits
                     .system_dark_theme
                     .map(|value| value.as_str().into()),
+                date_format: self.edits.date_format.clone(),
+                time_format: self.edits.time_format.map(|value| value.as_str().into()),
                 ..Default::default()
             }),
             preset: self
@@ -2074,6 +2155,8 @@ impl SettingsScreen {
             || self.edits.background.is_some()
             || self.edits.accent.is_some()
             || self.edits.system_dark_theme.is_some()
+            || self.edits.date_format.is_some()
+            || self.edits.time_format.is_some()
             || self.edits.offer_elevated_retry.is_some()
             || self.edits.index_default.is_some()
             || self.edits.archive_passwords.is_some()
@@ -2170,6 +2253,15 @@ impl SettingsScreen {
                 .edits
                 .system_dark_theme
                 .is_some_and(|value| snapshot.ui.system_dark_theme != value)
+            || self
+                .edits
+                .date_format
+                .as_ref()
+                .is_some_and(|value| &snapshot.ui.date_format != value)
+            || self
+                .edits
+                .time_format
+                .is_some_and(|value| snapshot.ui.time_format != value)
         {
             return false;
         }

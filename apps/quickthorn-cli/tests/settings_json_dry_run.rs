@@ -411,6 +411,43 @@ fn automatic_folder_views_are_opt_in_and_preview_does_not_write() {
 }
 
 #[test]
+fn date_and_time_formats_preview_save_and_validate() {
+    for (field, value, stored, default, refused, hint) in [
+        (
+            "date_format",
+            "dd.mm.yyyy",
+            "DD.MM.YYYY",
+            "standard",
+            "DD.MM",
+            "YYYY-MM-DD",
+        ),
+        ("time_format", "12h", "12h", "24h", "noon", "24h"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let store = dir.path().join("settings.toml");
+        let key = &format!("ui.{field}");
+
+        let preview = success(settings(
+            &store,
+            &["set", key, value, "--dry-run", "--json"],
+        ));
+        assert_eq!(preview["before"], default);
+        assert_eq!(preview["value"], stored);
+        let bad = settings(&store, &["set", key, refused]);
+        assert!(!bad.status.success());
+        let message = String::from_utf8_lossy(&bad.stderr).into_owned();
+        assert!(message.contains(hint), "{message}");
+        assert!(!store.exists());
+
+        for (value, stored) in [(value, stored), (default, default)] {
+            success(settings(&store, &["set", key, value, "--json"]));
+            let shown = success(settings(&store, &["show", "--json"]));
+            assert_eq!(shown["ui"][field], stored);
+        }
+    }
+}
+
+#[test]
 fn total_commander_switches_preview_save_and_validate() {
     for key in [
         "right_click_selects",

@@ -50,6 +50,11 @@ mouse_back_button = "previous"  # previous | parent
 right_click_selects = false
 # true shows file sizes in full bytes instead of rounded KB, MB and GB.
 exact_sizes = false
+# How dates look in lists and dialogs. "standard" shows 06 Sep 2026 in the desktop
+# app and 2026-09-06 in the terminal. Or write DD, MM and YYYY (or YY) in the order
+# you want with one separator (. / -), like "DD.MM.YYYY", "MM/DD/YYYY" or "YYYY-MM-DD".
+date_format = "standard"
+time_format = "24h"           # 24h | 12h
 # true shows folder names in square brackets, like [Documents].
 folder_brackets = false
 # true asks before files dropped with the mouse are copied or moved.

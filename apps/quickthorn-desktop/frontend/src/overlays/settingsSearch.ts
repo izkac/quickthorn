@@ -156,6 +156,20 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     keywords: ["icons", "glyph", "small", "large"],
   },
   {
+    id: "appearance.date-format",
+    section: "appearance",
+    label: "Date format",
+    description: "How dates look in lists and dialogs.",
+    keywords: ["day", "month", "year", "modified", "iso", "european", "british", "us", "custom", "region", "ui.date_format"],
+  },
+  {
+    id: "appearance.time-format",
+    section: "appearance",
+    label: "Time format",
+    description: "A 24-hour or 12-hour clock.",
+    keywords: ["clock", "hour", "24-hour", "12-hour", "am", "pm", "region", "ui.time_format"],
+  },
+  {
     id: "appearance.icon-sets",
     section: "appearance",
     label: "Icon sets",
