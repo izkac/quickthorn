@@ -238,3 +238,4 @@ The product was called **Helm** until version 0.9.1. ADRs up to 0222 keep that n
 | [0230](0230-copy-two-folders-at-a-time-and-learn-the-thread-count.md) | Copy two folders at a time, and learn the thread count | Accepted | 2027-01-01 |
 | [0231](0231-copy-only-the-data-of-files-with-gaps.md) | Copy only the data of files with gaps | Accepted | 2027-01-02 |
 | [0232](0232-read-large-files-straight-into-their-copy.md) | Read large files straight into their copy | Accepted | 2027-01-02 |
+| [0233](0233-ask-before-deleting-read-only-items.md) | Ask before deleting read-only items; network shares have no trash | Accepted | 2027-01-02 |

@@ -50,3 +50,7 @@ Recycle Bin for network paths, so the trash job then fails item by item.
 - Docs: `docs/running-quickthorn.md` CLI rows and delete/trash sections.
 - Journals: the new policy and standing answer are additive fields; older journals read as
   policy fail.
+
+## Decision record
+
+[ADR-0233](../../../../docs/adr/0233-ask-before-deleting-read-only-items.md) records why a permanent delete asks before removing read-only items, and why Windows network shares have no trash.
