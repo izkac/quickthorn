@@ -1755,6 +1755,13 @@ expression: rendered
       },
       "description": "`file.activate`: optional row index (omitted = current cursor), plus optional source identity/generation so a stale click cannot land. Same optional-field conventions as [`SelectContextPrepareArgs`].",
       "properties": {
+        "entry_token": {
+          "description": "The clicked row's `entry_token`. With it, a listing that changed since the row was drawn still activates that object wherever it now sits; a gone or replaced object is refused. Without it, the generation must match exactly.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "generation": {
           "format": "uint64",
           "minimum": 0.0,

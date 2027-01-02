@@ -240,6 +240,8 @@ export interface RowActivateTarget {
   generation: number;
   pane: PaneSide;
   tab: number;
+  /** Lets core follow the clicked object when the listing moved since render. */
+  entry_token?: string | null;
 }
 
 export interface FilePanelProps {
@@ -2679,6 +2681,7 @@ export function FilePanel(props: FilePanelProps) {
                             generation: rendered.generation,
                             pane: props.side,
                             tab: props.tab,
+                            entry_token: entry().row.entry_token,
                           });
                         }}
                         onContextMenu={(event) => openNativeContextMenu(event, entry().index)}

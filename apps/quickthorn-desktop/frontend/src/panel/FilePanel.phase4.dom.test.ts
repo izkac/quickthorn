@@ -58,6 +58,14 @@ function mount(pointer?: { click?: () => Promise<boolean>; toggle?: () => Promis
   return { host, activate, send, workspace, click, toggle, setRevision, list: () => host.querySelector<HTMLElement>(".panel__scroller")!, input: () => host.querySelector<HTMLInputElement>(".panel__quick-filter-input") ?? host.querySelector<HTMLInputElement>('input[type="search"]')! };
 }
 
+it("double-click sends the clicked row's entry token so core can follow it", async () => {
+  current = { ...current, total: 1, rows: [parent, { ...apple, entry_token: "t-apple" }] };
+  const panel = mount(); await settle();
+  const row = panel.host.querySelector<HTMLElement>('.row[aria-label="apple.txt"]');
+  row!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  expect(panel.activate).toHaveBeenCalledWith(expect.objectContaining({ index: 1, source_id: 7, generation: 1, entry_token: "t-apple" }));
+});
+
 it("phase4 retains an actionable parent row above the empty-folder hint", async () => {
   const panel = mount(); await settle();
   const row = panel.host.querySelector<HTMLElement>(".row--parent");

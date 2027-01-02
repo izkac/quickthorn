@@ -1918,7 +1918,7 @@ impl<'de> Deserialize<'de> for FileOpenSystemArgs {
 /// `file.activate`: optional row index (omitted = current cursor), plus
 /// optional source identity/generation so a stale click cannot land.
 /// Same optional-field conventions as [`SelectContextPrepareArgs`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, JsonSchema)]
 pub struct FileActivateArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<u64>,
@@ -1930,6 +1930,12 @@ pub struct FileActivateArgs {
     pub pane: Option<PaneSide>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab: Option<u64>,
+    /// The clicked row's `entry_token`. With it, a listing that changed since
+    /// the row was drawn still activates that object wherever it now sits;
+    /// a gone or replaced object is refused. Without it, the generation must
+    /// match exactly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_token: Option<String>,
 }
 
 impl<'de> Deserialize<'de> for FileActivateArgs {
@@ -1948,6 +1954,8 @@ impl<'de> Deserialize<'de> for FileActivateArgs {
             pane: Option<PaneSide>,
             #[serde(default)]
             tab: Option<u64>,
+            #[serde(default)]
+            entry_token: Option<String>,
         }
         let raw = Option::<Raw>::deserialize(deserializer)?;
         Ok(match raw {
@@ -1958,6 +1966,7 @@ impl<'de> Deserialize<'de> for FileActivateArgs {
                 source_id: r.source_id,
                 pane: r.pane,
                 tab: r.tab,
+                entry_token: r.entry_token,
             },
         })
     }
