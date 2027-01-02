@@ -112,6 +112,7 @@ fn blocked_provider(asynchronous: bool) {
         &state,
         Query::PrepareTransfer {
             operation: TransferOperation::Copy,
+            same_folder: false,
         },
     )
     .unwrap()
