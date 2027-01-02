@@ -1,6 +1,7 @@
 use quickthorn_api::{
     ArchiveTestFailure, ArchiveTestFailureKind, ArchiveTestSummary, Command, ConflictDecision,
-    JobInfo, JobState, UndoInfo, UndoState,
+    DecisionAvailability, JobInfo, JobState, ParkedDecisions, ReadOnlyDecision, ReadOnlyQuestion,
+    UndoInfo, UndoState,
 };
 
 pub(crate) fn archive_test_lines(summary: &ArchiveTestSummary, state: JobState) -> Vec<String> {
@@ -58,7 +59,107 @@ pub(crate) fn can_cancel_job(job: &JobInfo) -> bool {
     !job.state.is_terminal()
 }
 
+/// Whether the Actions view has a collision, failure or read-only question to review.
+pub(crate) fn has_parked_question(job: &JobInfo) -> bool {
+    job.state == JobState::AwaitingDecision
+        && (job.parked_on.is_some()
+            || job.parked_failure.is_some()
+            || read_only_question(job).is_some())
+}
+
+/// The read-only item a parked delete is asking about.
+pub(crate) fn read_only_question(job: &JobInfo) -> Option<&ReadOnlyQuestion> {
+    match &job.decisions {
+        Some(ParkedDecisions::ReadOnly(question)) if job.state == JobState::AwaitingDecision => {
+            Some(question)
+        }
+        _ => None,
+    }
+}
+
+fn read_only_kind(question: &ReadOnlyQuestion) -> &'static str {
+    if question.is_dir {
+        "folder"
+    } else {
+        "file"
+    }
+}
+
+const READ_ONLY_ANSWERS: [(char, &str, ReadOnlyDecision, bool); 4] = [
+    ('d', "d Delete", ReadOnlyDecision::Delete, false),
+    (
+        'e',
+        "e Delete all read-only",
+        ReadOnlyDecision::Delete,
+        true,
+    ),
+    ('s', "s Skip", ReadOnlyDecision::Skip, false),
+    ('a', "a Skip all read-only", ReadOnlyDecision::Skip, true),
+];
+
+fn read_only_availability(
+    question: &ReadOnlyQuestion,
+    decision: ReadOnlyDecision,
+) -> &DecisionAvailability {
+    match decision {
+        ReadOnlyDecision::Delete => &question.decisions.delete,
+        ReadOnlyDecision::Skip => &question.decisions.skip,
+    }
+}
+
+fn read_only_command(job: &JobInfo, key: char) -> Option<Command> {
+    let question = read_only_question(job)?;
+    let (_, _, decision, apply_to_all) = READ_ONLY_ANSWERS
+        .into_iter()
+        .find(|answer| answer.0 == key)?;
+    (*read_only_availability(question, decision) == DecisionAvailability::Available).then_some(
+        Command::ResolveReadOnly {
+            job: job.id,
+            decision,
+            apply_to_all,
+            expected_generation: Some(job.generation),
+        },
+    )
+}
+
+/// The footer of the read-only question: one available answer per line.
+pub(crate) fn read_only_controls(job: &JobInfo) -> String {
+    let mut lines: Vec<&str> = READ_ONLY_ANSWERS
+        .into_iter()
+        .filter(|answer| read_only_command(job, answer.0).is_some())
+        .map(|answer| answer.1)
+        .collect();
+    lines.extend(["c Cancel", "v Review | Esc Back"]);
+    lines.join("\n")
+}
+
+/// The Actions view text naming the item a read-only question is about.
+pub(crate) fn read_only_facts(job: &JobInfo) -> String {
+    let Some(question) = read_only_question(job) else {
+        return String::new();
+    };
+    let mut facts = format!(
+        "\nRead-only {}, generation {}\n{}",
+        read_only_kind(question),
+        job.generation,
+        crate::presentation::escape(question.path.as_str())
+    );
+    for (label, choice) in [
+        ("Delete", &question.decisions.delete),
+        ("Skip", &question.decisions.skip),
+    ] {
+        if let DecisionAvailability::Unavailable { reason } = choice {
+            let reason = crate::presentation::escape(reason);
+            facts.push_str(&format!("\n{label} unavailable: {reason}"));
+        }
+    }
+    facts
+}
+
 pub(crate) fn conflict_job_command(job: &JobInfo, key: char) -> Option<Command> {
+    if read_only_question(job).is_some() {
+        return read_only_command(job, key);
+    }
     if job.state == JobState::AwaitingDecision && job.parked_failure.is_some() {
         let Some(quickthorn_api::ParkedDecisions::Failure(choices)) = &job.decisions else {
             return None;
@@ -172,6 +273,8 @@ pub(crate) fn activity_queue(
                 Some(quickthorn_api::ParkedDecisions::ArchivePassword(_))
             ) {
                 "WAITING: archive password (F2, then v)".into()
+            } else if let Some(question) = read_only_question(job) {
+                format!("WAITING: read-only {}", read_only_kind(question))
             } else if job.state == JobState::AwaitingDecision {
                 "WAITING: decision".into()
             } else {
@@ -843,5 +946,37 @@ mod tests {
 
         let running = job(21, JobState::Running, JobProgress::default(), 0);
         assert_eq!(conflict_job_command(&running, 's'), None);
+    }
+
+    #[test]
+    fn read_only_unavailable_answers_have_no_key() {
+        use quickthorn_api::DecisionAvailability::{Available, Unavailable};
+        let mut waiting = job(22, JobState::AwaitingDecision, JobProgress::default(), 0);
+        waiting.decisions = Some(quickthorn_api::ParkedDecisions::ReadOnly(
+            quickthorn_api::ReadOnlyQuestion {
+                path: VPathRepr::from("/plan.txt"),
+                is_dir: false,
+                decisions: quickthorn_api::ReadOnlyDecisions {
+                    delete: Unavailable {
+                        reason: "no".into(),
+                    },
+                    skip: Available,
+                },
+            },
+        ));
+        for key in ['d', 'e'] {
+            assert_eq!(conflict_job_command(&waiting, key), None);
+        }
+        for (key, apply_to_all) in [('s', false), ('a', true)] {
+            assert_eq!(
+                conflict_job_command(&waiting, key),
+                Some(Command::ResolveReadOnly {
+                    job: waiting.id,
+                    decision: quickthorn_api::ReadOnlyDecision::Skip,
+                    apply_to_all,
+                    expected_generation: Some(waiting.generation),
+                })
+            );
+        }
     }
 }

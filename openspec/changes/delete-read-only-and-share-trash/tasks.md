@@ -24,7 +24,7 @@
 
 ## 6. TUI
 
-- [ ] 6.1 Surface the read-only question in the TUI banner and decision dialog with the five answers via the ordinary answer and cancel commands, captured job across resize/queue changes, Escape dismisses; verify with TUI tests for each answer's dispatched command, Escape, and resize retaining the addressed job.
+- [x] 6.1 Surface the read-only question in the TUI banner and decision dialog with the five answers via the ordinary answer and cancel commands, captured job across resize/queue changes, Escape dismisses; verify with TUI tests for each answer's dispatched command, Escape, and resize retaining the addressed job.
 
 ## 7. Product loop
 

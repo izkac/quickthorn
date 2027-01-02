@@ -95,6 +95,9 @@ mod parked_work_tests;
 #[path = "queued_recovery_fixture.rs"]
 mod queued_recovery_fixture;
 #[cfg(test)]
+#[path = "read_only_tui_tests.rs"]
+mod read_only_tui_tests;
+#[cfg(test)]
 #[path = "transfer_options_tests.rs"]
 mod transfer_options_tests;
 #[path = "transfer_request.rs"]
@@ -232,8 +235,9 @@ use crate::mode::{
 use crate::palette::{project_palette, PaletteLayout, PaletteState};
 use crate::presentation::{self, Columns};
 use crate::queue::{
-    activity_queue, activity_rows, can_cancel_job, conflict_job_command, primary_job_command,
-    with_redo_status, with_undo_status, QueueKind, QueueSummary,
+    activity_queue, activity_rows, can_cancel_job, conflict_job_command, has_parked_question,
+    primary_job_command, read_only_controls, read_only_facts, read_only_question, with_redo_status,
+    with_undo_status, QueueKind, QueueSummary,
 };
 use crate::search::{
     can_retry_as_folders, folder_retry_criteria, index_availability_label, index_refusal_label,
@@ -7627,7 +7631,10 @@ impl App {
             };
         }
 
-        if let Some(outcome) = self.handle_history_list_key(event) {
+        if let Some(outcome) = self
+            .handle_history_list_key(event)
+            .or_else(|| self.handle_read_only_key(event))
+        {
             return outcome;
         }
 
@@ -7724,10 +7731,7 @@ impl App {
                         id: "job.review".into(),
                     })
                 }
-                Ok(Some(job))
-                    if job.state == JobState::AwaitingDecision
-                        && (job.parked_on.is_some() || job.parked_failure.is_some()) =>
-                {
+                Ok(Some(job)) if has_parked_question(&job) => {
                     self.job_actions_body = Some(SafetyDialog::new(
                         serde_json::Value::Null,
                         Some(job.id),
@@ -7964,6 +7968,31 @@ impl App {
             return FeedOutcome::Ignored;
         }
         FeedOutcome::Ignored
+    }
+
+    /// The answers of a reviewed read-only question. `d` and `e` are Details
+    /// and Errors elsewhere in the panel, so this runs before those.
+    fn handle_read_only_key(&mut self, event: crossterm::event::KeyEvent) -> Option<FeedOutcome> {
+        use crossterm::event::KeyCode;
+
+        let KeyCode::Char(key @ ('d' | 'e' | 's' | 'a')) = event.code else {
+            return None;
+        };
+        if !matches!(
+            self.mode,
+            UiMode::Jobs {
+                view: JobPanelView::Actions,
+                ..
+            }
+        ) {
+            return None;
+        }
+        let job = self.jobs_control_observation()?;
+        read_only_question(job)?;
+        Some(match conflict_job_command(job, key) {
+            Some(command) => self.run_job_command(command, "job.resolve_conflict"),
+            None => FeedOutcome::Ignored,
+        })
     }
 
     /// History's own keys on its list: `f` status, `t` type, `/` path. Other
@@ -8223,7 +8252,8 @@ impl App {
             | Command::ResumeRecovered { job }
             | Command::CancelJob { job }
             | Command::ResolveConflict { job, .. }
-            | Command::ResolveFailure { job, .. } => *job,
+            | Command::ResolveFailure { job, .. }
+            | Command::ResolveReadOnly { job, .. } => *job,
             Command::ResolveConflictNamed(resolution) => resolution.job,
             _ => return FeedOutcome::Ignored,
         };
@@ -12925,6 +12955,8 @@ impl App {
                     } else {
                         "o/s/r/f: No parked conflict"
                     };
+                    let read_only_footer =
+                        read_only_question(observed).map(|_| read_only_controls(observed));
                     let mut facts = observed.parked_on.as_ref().map_or(String::new(), |facts| {
                         format!(
                             "\nObserved conflict, generation {}\nSource: {}\nDestination: {}\n{}",
@@ -13001,6 +13033,7 @@ impl App {
                             }
                         }
                     }
+                    facts.push_str(&read_only_facts(observed));
                     let changed =
                         if observed.generation != job.generation && observed.parked_on.is_some() {
                             "\nConflict changed since review. v Review before choosing."
@@ -13015,12 +13048,13 @@ impl App {
                     let inner = block.inner(area);
                     frame.render_widget(Clear, area);
                     frame.render_widget(block, area);
-                    let failure_footer = observed
+                    let question_footer = observed
                         .parked_failure
                         .as_ref()
-                        .map(|_| format!("{failure_controls}\nv Review | Esc Back"));
+                        .map(|_| format!("{failure_controls}\nv Review | Esc Back"))
+                        .or(read_only_footer);
                     let footer_height = inner.height.min(
-                        failure_footer
+                        question_footer
                             .as_ref()
                             .map_or(3, |text| text.lines().count() as u16),
                     );
@@ -13061,7 +13095,7 @@ impl App {
                         .style(theme.primary),
                         body,
                     );
-                    let controls = if let Some(controls) = failure_footer {
+                    let controls = if let Some(controls) = question_footer {
                         controls
                     } else if inner.width < 60 {
                         let primary = if job.awaiting_resume && !job.state.is_terminal() {
