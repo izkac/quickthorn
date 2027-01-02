@@ -13460,19 +13460,17 @@ impl App {
             ("palette.open", "Commands"),
         ] {
             let bindings = self.keymap_bindings_for(id);
-            let Some(binding) = (if id == "cmdline.focus" {
-                bindings
-                    .iter()
-                    .find(|binding| binding.as_str() == "Ctrl+O")
-                    .or_else(|| bindings.first())
-            } else {
-                // A plain function key is shorter, and the one people know
-                // this bar by; other chords for the same command still work.
-                bindings
-                    .iter()
-                    .find(|binding| is_plain_function_key(binding))
-                    .or_else(|| bindings.first())
-            }) else {
+            // The chord to show when a command has several; otherwise the first.
+            let preferred = match id {
+                "cmdline.focus" => "Ctrl+O",
+                "ui.pane_details_open" => "F12",
+                _ => "",
+            };
+            let Some(binding) = bindings
+                .iter()
+                .find(|binding| binding.as_str() == preferred)
+                .or_else(|| bindings.first())
+            else {
                 continue;
             };
             let hint = format!("{binding} {label}");
@@ -14681,12 +14679,6 @@ fn cursor_name_from_pane(pane: &PaneRender) -> Option<PaneCursorName> {
         directory: pane.chrome.as_ref()?.path.as_str().into(),
         name: row.name.clone(),
     })
-}
-
-fn is_plain_function_key(binding: &str) -> bool {
-    binding
-        .strip_prefix('F')
-        .is_some_and(|number| number.parse::<u8>().is_ok())
 }
 
 fn changes_active_tab_or_pane(command_id: &str) -> bool {
