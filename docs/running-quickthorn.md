@@ -225,7 +225,7 @@ take an explicit `--settings-store`/`--keymap-store` pair for exactly this reaso
 | `quickthorn-cli read <PATH>` | Print `PATH`'s bytes to stdout |
 | `quickthorn-cli mkdir <PATH>` | Create **one** directory; the parent must exist |
 | `quickthorn-cli new-file <PATH>` | Create **one** empty file; the parent must exist; refuses if occupied |
-| `quickthorn-cli delete <PATH> [--recursive] --yes [--delete-read-only]` | Delete a file, symlink, or directory permanently. Refused without `--yes`; read-only items are kept unless `--delete-read-only` is given (see notes below) |
+| `quickthorn-cli delete <PATH> [--recursive] --yes [--delete-read-only]` | Delete a file, symlink, or directory permanently. Refused without `--yes`; on Windows, read-only items are kept unless `--delete-read-only` is given (see notes below) |
 | `quickthorn-cli trash <PATH>` | Move a path to the OS trash / recycle bin (recoverable) |
 | `quickthorn-cli rename <FROM> <TO> [--overwrite]` | Move an entry within one provider |
 
@@ -269,13 +269,17 @@ the desktop, core owns the policy; the TUI never reads the setting to decide whe
 Setting `quickthorn-cli settings set safety.confirm_permanent_delete false` still turns the refusal
 off everywhere at once, for users who prefer not to be asked.
 
-**Read-only files and folders are kept unless you say otherwise.** A one-shot `delete` leaves a
-read-only item in place, reports that it is read-only, and exits non-zero. Add
-`--delete-read-only` to remove such items too:
+**On Windows, read-only files and folders are kept unless you say otherwise.** Windows refuses
+to delete an item with the read-only attribute. A one-shot `delete` then leaves it in place,
+reports that it is read-only, and exits non-zero. Add `--delete-read-only` to clear the attribute
+and remove such items too:
 
-```bash
-quickthorn-cli delete /tmp/demo --recursive --yes --delete-read-only
+```powershell
+quickthorn-cli delete C:\Temp\demo --recursive --yes --delete-read-only
 ```
+
+Linux and macOS delete a read-only file from a writable folder without refusing, so none of this
+applies there: no item is kept and no question is asked.
 
 A permanent delete started from `file.delete_permanent` (or the no-trash part of `file.trash`,
 below) asks instead. The job waits on a read-only question that names the item and says whether it

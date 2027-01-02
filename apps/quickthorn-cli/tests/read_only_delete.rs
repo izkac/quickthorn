@@ -1,5 +1,9 @@
 //! `delete --delete-read-only` and `queue resolve-read-only`, over real
 //! read-only files.
+//!
+//! Windows only: Linux and macOS remove a read-only file from a writable
+//! folder without refusing, so no read-only question ever arises there.
+#![cfg(windows)]
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
 use quickthorn_api::{JobId, JobState, ReadOnlyPolicy};

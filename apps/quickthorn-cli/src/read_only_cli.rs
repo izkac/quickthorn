@@ -34,8 +34,8 @@ pub struct DeleteConsent {
     /// explicit for a script.
     #[arg(long)]
     pub yes: bool,
-    /// Remove read-only files and folders too. Without this they are left
-    /// in place and reported.
+    /// Remove read-only files and folders too. Without this, where the system
+    /// refuses to delete them (Windows), they are left in place and reported.
     #[arg(long)]
     pub delete_read_only: bool,
 }
