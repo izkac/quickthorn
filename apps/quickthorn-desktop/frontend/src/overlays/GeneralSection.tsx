@@ -207,9 +207,13 @@ export function GeneralSection(props: {
           <p class="appearance-group__label">Search</p>
         </div>
         <FindIndexSettingRow initial={indexDefault()} />
+        <hr class="settings-overlay__divider" />
         <TransferSettingsGroup initial={transfer()} />
+        <hr class="settings-overlay__divider" />
         <ClipboardSettingsGroup initial={clipboard()} onSaved={props.onClipboardSaved} />
+        <hr class="settings-overlay__divider" />
         <UpdateSettingsGroup initial={updates()} updates={props.updates} />
+        <hr class="settings-overlay__divider" />
         <div class="appearance-group__head">
           <p class="appearance-group__label">Listing</p>
         </div>
@@ -221,7 +225,7 @@ export function GeneralSection(props: {
             <p class="appearance-choice__help">Which column orders the panel listing.</p>
           </div>
           <div
-            class="appearance-segmented appearance-segmented--wide"
+            class="appearance-segmented"
             role="radiogroup"
             aria-labelledby="general-sort-key-label"
             data-testid="general-sort-key-list"
@@ -391,18 +395,21 @@ export function GeneralSection(props: {
             <label class="appearance-choice__label" for="general-elevated-retry">{ELEVATED_RETRY_LABEL}</label>
             <p class="appearance-choice__help" id="general-elevated-retry-help">{ELEVATED_RETRY_HELP}</p>
           </div>
-          <button type="button" class="btn" disabled={offerElevated()} onClick={() => void elevated.set(true)}>
-            Reset to default
-          </button>
-          <input
-            id="general-elevated-retry"
-            class="settings-switch"
-            type="checkbox"
-            checked={offerElevated()}
-            data-setting-id="safety.offer_elevated_retry"
-            aria-describedby="general-elevated-retry-help"
-            onChange={event => void elevated.set(event.currentTarget.checked)}
-          />
+          <div class="settings-row__control">
+            <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${ELEVATED_RETRY_LABEL} to default`}
+              disabled={offerElevated()} onClick={() => void elevated.set(true)}>
+              Reset to default
+            </button>
+            <input
+              id="general-elevated-retry"
+              class="settings-switch"
+              type="checkbox"
+              checked={offerElevated()}
+              data-setting-id="safety.offer_elevated_retry"
+              aria-describedby="general-elevated-retry-help"
+              onChange={event => void elevated.set(event.currentTarget.checked)}
+            />
+          </div>
         </div>
 
         <hr class="settings-overlay__divider" />
@@ -413,6 +420,7 @@ export function GeneralSection(props: {
         <Show when={historyLimits()}>
           {(limits) => <HistorySettingsGroup initial={limits()} onSaved={props.onHistorySettingsSaved} />}
         </Show>
+        <hr class="settings-overlay__divider" />
         <Show when={undoLimits()}>
           {(limits) => <UndoSettingsGroup initial={limits()} onSaved={props.onUndoSettingsSaved} />}
         </Show>
@@ -469,39 +477,42 @@ export function GeneralSection(props: {
             </p>
             <p class="appearance-choice__help">{CONTEXT_MENU_MODE_HELP}</p>
           </div>
-          <button
-            type="button"
-            class="btn"
-            disabled={contextMenuHighlight() === 0}
-            onClick={() => void contextMenuMode.select(0)}
-          >
-            Reset to default
-          </button>
-          <div
-            class="appearance-segmented"
-            role="radiogroup"
-            aria-labelledby="general-context-menu-label"
-            data-testid="general-context-menu-list"
-            data-setting-id="ui.context_menu"
-            tabIndex={0}
-            aria-activedescendant={`general-context-menu-option-${CONTEXT_MENU_MODE_OPTIONS[contextMenuHighlight()]?.id}`}
-            onKeyDown={onContextMenuModeKeyDown}
-          >
-            <For each={CONTEXT_MENU_MODE_OPTIONS}>
-              {(option, index) => (
-                <div
-                  id={`general-context-menu-option-${option.id}`}
-                  class="appearance-segment"
-                  classList={{ "appearance-segment--selected": index() === contextMenuHighlight() }}
-                  role="radio"
-                  aria-checked={index() === contextMenuHighlight()}
-                  data-testid={`general-context-menu-${option.id}`}
-                  onClick={() => void contextMenuMode.select(index())}
-                >
-                  <span class="appearance-segment__label">{option.label}</span>
-                </div>
-              )}
-            </For>
+          <div class="settings-row__control">
+            <button
+              type="button"
+              class="shell-overlay__btn settings-reset-btn"
+              aria-label={`Reset ${CONTEXT_MENU_MODE_LABEL} to default`}
+              disabled={contextMenuHighlight() === 0}
+              onClick={() => void contextMenuMode.select(0)}
+            >
+              Reset to default
+            </button>
+            <div
+              class="appearance-segmented"
+              role="radiogroup"
+              aria-labelledby="general-context-menu-label"
+              data-testid="general-context-menu-list"
+              data-setting-id="ui.context_menu"
+              tabIndex={0}
+              aria-activedescendant={`general-context-menu-option-${CONTEXT_MENU_MODE_OPTIONS[contextMenuHighlight()]?.id}`}
+              onKeyDown={onContextMenuModeKeyDown}
+            >
+              <For each={CONTEXT_MENU_MODE_OPTIONS}>
+                {(option, index) => (
+                  <div
+                    id={`general-context-menu-option-${option.id}`}
+                    class="appearance-segment"
+                    classList={{ "appearance-segment--selected": index() === contextMenuHighlight() }}
+                    role="radio"
+                    aria-checked={index() === contextMenuHighlight()}
+                    data-testid={`general-context-menu-${option.id}`}
+                    onClick={() => void contextMenuMode.select(index())}
+                  >
+                    <span class="appearance-segment__label">{option.label}</span>
+                  </div>
+                )}
+              </For>
+            </div>
           </div>
         </div>
         <div class="appearance-choice settings-row">
@@ -511,39 +522,42 @@ export function GeneralSection(props: {
             </p>
             <p class="appearance-choice__help">{MOUSE_BACK_BUTTON_HELP}</p>
           </div>
-          <button
-            type="button"
-            class="btn"
-            disabled={mouseBackHighlight() === 0}
-            onClick={() => void mouseBackButton.select(0)}
-          >
-            Reset to default
-          </button>
-          <div
-            class="appearance-segmented"
-            role="radiogroup"
-            aria-labelledby="general-mouse-back-label"
-            data-testid="general-mouse-back-list"
-            data-setting-id="ui.mouse_back_button"
-            tabIndex={0}
-            aria-activedescendant={`general-mouse-back-option-${MOUSE_BACK_BUTTON_OPTIONS[mouseBackHighlight()]?.id}`}
-            onKeyDown={onMouseBackButtonKeyDown}
-          >
-            <For each={MOUSE_BACK_BUTTON_OPTIONS}>
-              {(option, index) => (
-                <div
-                  id={`general-mouse-back-option-${option.id}`}
-                  class="appearance-segment"
-                  classList={{ "appearance-segment--selected": index() === mouseBackHighlight() }}
-                  role="radio"
-                  aria-checked={index() === mouseBackHighlight()}
-                  data-testid={`general-mouse-back-${option.id}`}
-                  onClick={() => void mouseBackButton.select(index())}
-                >
-                  <span class="appearance-segment__label">{option.label}</span>
-                </div>
-              )}
-            </For>
+          <div class="settings-row__control">
+            <button
+              type="button"
+              class="shell-overlay__btn settings-reset-btn"
+              aria-label={`Reset ${MOUSE_BACK_BUTTON_LABEL} to default`}
+              disabled={mouseBackHighlight() === 0}
+              onClick={() => void mouseBackButton.select(0)}
+            >
+              Reset to default
+            </button>
+            <div
+              class="appearance-segmented"
+              role="radiogroup"
+              aria-labelledby="general-mouse-back-label"
+              data-testid="general-mouse-back-list"
+              data-setting-id="ui.mouse_back_button"
+              tabIndex={0}
+              aria-activedescendant={`general-mouse-back-option-${MOUSE_BACK_BUTTON_OPTIONS[mouseBackHighlight()]?.id}`}
+              onKeyDown={onMouseBackButtonKeyDown}
+            >
+              <For each={MOUSE_BACK_BUTTON_OPTIONS}>
+                {(option, index) => (
+                  <div
+                    id={`general-mouse-back-option-${option.id}`}
+                    class="appearance-segment"
+                    classList={{ "appearance-segment--selected": index() === mouseBackHighlight() }}
+                    role="radio"
+                    aria-checked={index() === mouseBackHighlight()}
+                    data-testid={`general-mouse-back-${option.id}`}
+                    onClick={() => void mouseBackButton.select(index())}
+                  >
+                    <span class="appearance-segment__label">{option.label}</span>
+                  </div>
+                )}
+              </For>
+            </div>
           </div>
         </div>
       </Show>

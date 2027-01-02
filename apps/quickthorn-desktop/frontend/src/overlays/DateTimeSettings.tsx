@@ -121,7 +121,7 @@ export function DateTimeSettings(props: {
 
   return (
     <>
-      <div class="appearance-choice appearance-choice--wraps">
+      <div class="appearance-choice">
         <div class="appearance-choice__copy">
           <p class="appearance-choice__label">Date format</p>
           <p class="appearance-choice__help">Used for every date in lists and dialogs. Date pickers keep your system's format.</p>
@@ -149,7 +149,7 @@ export function DateTimeSettings(props: {
         </div>
       </div>
       <Show when={isCustom()}>
-        <div class="appearance-choice appearance-choice--wraps" role="group" aria-label="Custom date format">
+        <div class="appearance-choice" role="group" aria-label="Custom date format">
           <div class="appearance-choice__copy">
             <p class="appearance-choice__label">Custom date format</p>
             <p class="appearance-choice__help">Example: {formatDate(EXAMPLE, date())}</p>
@@ -161,7 +161,7 @@ export function DateTimeSettings(props: {
           </div>
         </div>
       </Show>
-      <div class="appearance-choice appearance-choice--wraps">
+      <div class="appearance-choice">
         <div class="appearance-choice__copy">
           <p class="appearance-choice__label">Time format</p>
           <p class="appearance-choice__help">Used for every time in lists and dialogs.</p>

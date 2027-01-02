@@ -43,6 +43,7 @@ export function TotalCommanderSection(props: TotalCommanderSectionProps) {
 
   return (
     <>
+      <h3 class="settings-overlay__panel-title">Total Commander</h3>
       <p class="settings-overlay__panel-copy">
         Each switch makes Quickthorn work the way Total Commander does out of the box. Off is Quickthorn's own way.
       </p>

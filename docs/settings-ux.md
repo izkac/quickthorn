@@ -55,6 +55,15 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
     through `quickthorn-cli` with `--json` output, a dry run that shows the change before
     writing, and plain-language descriptions an agent can read back to the user.
 
+## Layout in the desktop app
+
+One setting is an `appearance-choice settings-row`: the text in
+`appearance-choice__copy`, then one `settings-row__control` with *Reset to default*
+(`shell-overlay__btn settings-reset-btn`) first and the control last, so controls line up
+on the right edge. On or off is a `settings-switch`. Each section starts with its title
+and one sentence; a divider separates its groups. `npm run check:settings-layout`
+measures every section in a browser; set `SETTINGS_SHOTS=<folder>` to also save pictures.
+
 ## Vocabulary
 
 | In files and CLI | In the UI |
@@ -71,7 +80,7 @@ does, change it safely and undo it. An LLM agent can do the same for them throug
 | `archive.remember_passwords` | Remember archive passwords |
 | `while_open` / `until_exit` | While the archive is open / Until Quickthorn closes |
 | `ui.context_menu` | Right-click menu |
-| `quickthorn` / `system` | Quickthorn menu / Windows Explorer menu |
+| `quickthorn` / `system` | Quickthorn / Windows Explorer |
 | `ui.mouse_back_button` | Mouse back button |
 | `previous` / `parent` | Previous folder / Parent folder |
 | `ui.right_click_selects` | Mark files with the right mouse button |

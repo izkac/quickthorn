@@ -35,12 +35,17 @@ export function ArchiveSettingsSection() {
   }
 
   return <>
+    <h3 class="settings-overlay__panel-title">Archives</h3>
+    <p class="settings-overlay__panel-copy">How long Quickthorn remembers archive passwords.</p>
     <div class="appearance-choice settings-row">
       <div class="appearance-choice__copy">
         <label class="appearance-choice__label" for="archive-password-retention">{ARCHIVE_RETENTION_LABEL}</label>
         <p class="appearance-choice__help" id="archive-password-retention-help">{ARCHIVE_RETENTION_HELP}</p>
       </div>
       <div class="settings-row__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn"
+          disabled={!saved() || saved() === DEFAULT_RETENTION || busy()}
+          aria-label="Reset archive password retention to default" onClick={() => void save(DEFAULT_RETENTION)}>Reset to default</button>
         <select id="archive-password-retention" class="find-overlay__select" data-setting-id={saved() ? "archive.remember_passwords" : undefined}
           aria-describedby="archive-password-retention-help" disabled={!saved() || busy()} aria-busy={busy()}
           onChange={event => {
@@ -51,9 +56,6 @@ export function ArchiveSettingsSection() {
           <option value="while_open" selected={(saved() ?? DEFAULT_RETENTION) === "while_open"}>While the archive is open</option>
           <option value="until_exit" selected={saved() === "until_exit"}>Until Quickthorn closes</option>
         </select>
-        <button type="button" class="shell-overlay__btn settings-reset-btn"
-          disabled={!saved() || saved() === DEFAULT_RETENTION || busy()}
-          aria-label="Reset archive password retention to default" onClick={() => void save(DEFAULT_RETENTION)}>Reset to default</button>
       </div>
     </div>
     <Show when={error()}><p class="shell-overlay__error" role="alert">{error()}</p></Show>

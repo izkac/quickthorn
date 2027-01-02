@@ -108,6 +108,15 @@ jobs:
         continue-on-error: true
         run: npm run check:text-fit
 
+      # -- Settings-layout gate: every Settings section, same browser, same
+      # Linux-only reasoning.
+      - name: Frontend settings-layout check
+        id: settings-layout
+        if: matrix.os == 'ubuntu-24.04'
+        working-directory: apps/quickthorn-desktop/frontend
+        continue-on-error: true
+        run: npm run check:settings-layout
+
       - name: Frontend checks gate
         if: always()
         # POSIX script; Windows runners default to pwsh.
@@ -135,6 +144,11 @@ jobs:
           if [ "${{ steps.text-fit.outcome }}" != "success" ] \
             && [ "${{ steps.text-fit.outcome }}" != "skipped" ]; then
             echo "::error::Frontend text-fit check failed"
+            status=1
+          fi
+          if [ "${{ steps.settings-layout.outcome }}" != "success" ] \
+            && [ "${{ steps.settings-layout.outcome }}" != "skipped" ]; then
+            echo "::error::Frontend settings-layout check failed"
             status=1
           fi
           exit $status

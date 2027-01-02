@@ -79,8 +79,8 @@ export function sortDirectionWire(direction: SortDirection): string {
 }
 
 const CONTEXT_MENU_MODES: Record<ContextMenuMode, { label: string }> = {
-  quickthorn: { label: "Quickthorn menu" },
-  system: { label: "Windows Explorer menu" },
+  quickthorn: { label: "Quickthorn" },
+  system: { label: "Windows Explorer" },
 };
 
 /** The right-click menu picker's rows (`ui.context_menu`). */
