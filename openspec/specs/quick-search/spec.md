@@ -6,11 +6,19 @@ Let users reach a filename by typing without filtering the directory or changing
 ## Requirements
 
 ### Requirement: Filename quick search is core-owned and tab-scoped
-Core SHALL maintain a bounded filename-search prefix per file tab and expose typed commands for text input, backspace, clearing and forward/backward match cycling. Matching SHALL be case-insensitive over the active visible content view, exclude the parent row, wrap in view order and leave filtering and marks unchanged. A pause of one second SHALL start a new prefix. Navigation SHALL reset it. No match SHALL preserve the current cursor and report a no-match state. Invalid or oversized input SHALL fail without altering cursor or marks.
+Core SHALL maintain a bounded filename-search prefix per file tab and expose typed commands for text input, backspace, clearing and forward/backward match cycling. Matching SHALL be case-insensitive over the active visible content view, exclude the parent row, wrap in view order and leave filtering and marks unchanged. A pause of one second SHALL start a new prefix. Entering the prefix's only letter again, in any case and before or after the pause, SHALL go to the next match after the cursor; before the pause, a visible name that starts with the repeated letter SHALL be reached first. Navigation SHALL reset it. No match SHALL preserve the current cursor and report a no-match state. Invalid or oversized input SHALL fail without altering cursor or marks.
 
 #### Scenario: Typing reaches a visible file
 - **WHEN** text is entered while the file list owns focus
 - **THEN** the cursor reaches the first matching visible name without filtering or changing marks
+
+#### Scenario: The same letter visits every match
+- **WHEN** the list holds `b1`, `b2` and `c1` and the user presses B three times
+- **THEN** the cursor goes to `b1`, `b2` and `b1` again
+
+#### Scenario: A name that repeats the letter
+- **WHEN** the list holds `b1`, `bbq` and `bc` and the user quickly presses B three times
+- **THEN** the cursor goes to `b1`, `bbq` and `bc`
 
 #### Scenario: Search is per tab and respects the view
 - **WHEN** a tab has a filter/sort and the user cycles a prefix

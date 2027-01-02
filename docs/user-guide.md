@@ -78,7 +78,8 @@ nothing while a dialog or menu is open.
 
 With a file list focused, type the start of a filename to jump to it. This
 moves the cursor and keeps your marks and filter. After a one-second pause,
-your next character starts a new prefix. Backspace edits it and Escape clears it. Ctrl+Down and
+your next character starts a new prefix. Press the same letter again to go to the next
+name that starts with it. Backspace edits the prefix and Escape clears it. Ctrl+Down and
 Ctrl+Up cycle matching names; after that pause Ctrl+Up opens a new tab again. Explicitly assigned shortcuts still win. To
 incrementally narrow the list as you type (like Total Commander's quick filter),
 hold **Right Alt** (or **Ctrl+Alt**) + a letter, or press **Ctrl+S** (or **Ctrl+F**

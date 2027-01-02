@@ -13466,7 +13466,12 @@ impl App {
                     .find(|binding| binding.as_str() == "Ctrl+O")
                     .or_else(|| bindings.first())
             } else {
-                bindings.first()
+                // A plain function key is shorter, and the one people know
+                // this bar by; other chords for the same command still work.
+                bindings
+                    .iter()
+                    .find(|binding| is_plain_function_key(binding))
+                    .or_else(|| bindings.first())
             }) else {
                 continue;
             };
@@ -14676,6 +14681,12 @@ fn cursor_name_from_pane(pane: &PaneRender) -> Option<PaneCursorName> {
         directory: pane.chrome.as_ref()?.path.as_str().into(),
         name: row.name.clone(),
     })
+}
+
+fn is_plain_function_key(binding: &str) -> bool {
+    binding
+        .strip_prefix('F')
+        .is_some_and(|number| number.parse::<u8>().is_ok())
 }
 
 fn changes_active_tab_or_pane(command_id: &str) -> bool {
@@ -24686,6 +24697,13 @@ record_recent_folders = false
             app.handle_chord(Chord::from_str("F12").unwrap()),
             FeedOutcome::Unbound
         );
+        assert!(app.browse_shortcut_hints(200).contains("Alt+Enter Details"));
+        apply(
+            &mut app,
+            Command::UnbindKey {
+                chord: "Alt+Enter".into(),
+            },
+        );
         assert!(!app.browse_shortcut_hints(200).contains("Details"));
         let commands = app
             .query_commands(&Query::Commands { query: None })
@@ -24761,7 +24779,7 @@ record_recent_folders = false
             .find(|command| command.id == "ui.pane_details_open")
             .expect("named details entry");
         assert_eq!(details.title, "Inspect Pane Details");
-        assert_eq!(details.bindings, ["F12"]);
+        assert_eq!(details.bindings, ["Alt+Enter", "F12"]);
         assert_eq!(
             app.handle_chord(Chord::from_str("F12").unwrap()),
             FeedOutcome::Executed {
@@ -24772,7 +24790,7 @@ record_recent_folders = false
 
         let mut masked = crate::test_support::open_isolated_app_with_keymap(
             root.path(),
-            "[[unbind]]\nchord = \"F12\"\n",
+            "[[unbind]]\nchord = \"F12\"\n[[unbind]]\nchord = \"Alt+Enter\"\n",
         );
         assert_eq!(
             masked.handle_chord(Chord::from_str("F12").unwrap()),
@@ -32029,6 +32047,18 @@ record_recent_folders = false
                     assert!(std::time::Instant::now() < deadline);
                     std::thread::yield_now();
                 }
+            }
+            if change == "refresh" {
+                // The marks come back by name once the new list is read.
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                while !app.shell.with_workspace(|ws, _, _| {
+                    let file = ws.column(PaneSide::Left).active().file().expect("file");
+                    file.query_window(0, 0).complete
+                }) {
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::yield_now();
+                }
+                render_buffer(&mut app, 24, 6);
             }
             // Refresh owns its ordinary mark reconciliation; submission must
             // preserve the live state rather than restore the captured marks.
