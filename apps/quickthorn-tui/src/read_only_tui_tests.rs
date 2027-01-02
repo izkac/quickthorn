@@ -248,3 +248,95 @@ fn the_answer_reaches_the_reviewed_job_after_resize_and_a_new_job() {
     assert_eq!(job(&app, other).state, JobState::AwaitingDecision);
     assert!(exists(&vfs, SECOND));
 }
+
+fn assert_unanswered(app: &App, id: JobId, before: &JobInfo) {
+    let after = job(app, id);
+    assert_eq!(after.state, JobState::AwaitingDecision);
+    assert_eq!(after.generation, before.generation);
+}
+
+#[test]
+fn a_terminal_too_short_to_show_the_item_takes_no_answer() {
+    let (mut app, vfs, _root) = fixture(&[FIRST, SECOND]);
+    let id = delete(&app, &["/box"]);
+    let (first, path) = parked(&app, id);
+    review(&mut app, id);
+    let mut refused = false;
+    for (width, height) in [(24, 6), (80, 8), (80, 10), (80, 11), (80, 12), (20, 30)] {
+        let text = paint_size(&mut app, width, height);
+        if text.contains(&path) {
+            continue;
+        }
+        refused |= text.contains("Enlarge");
+        for code in ['d', 'e', 's', 'a'] {
+            key(&mut app, KeyCode::Char(code));
+        }
+        assert_unanswered(&app, id, &first);
+        assert!(exists(&vfs, &path), "{width}x{height}");
+    }
+    assert!(refused, "no size showed the minimum-size state");
+    assert!(paint(&mut app).contains(&path));
+    key(&mut app, KeyCode::Char('e'));
+    let done = wait(&app, id, |job| job.state.is_terminal());
+    assert_eq!(done.state, JobState::Completed);
+}
+
+#[test]
+fn modified_letters_do_not_answer() {
+    use crossterm::event::KeyModifiers;
+    let (mut app, vfs, _root) = fixture(&[FIRST]);
+    let id = delete(&app, &[FIRST]);
+    let (first, _) = parked(&app, id);
+    review(&mut app, id);
+    for modifiers in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+        for code in ['d', 'e', 's', 'a'] {
+            app.handle_key(KeyEvent::new(KeyCode::Char(code), modifiers));
+            paint(&mut app);
+            assert_unanswered(&app, id, &first);
+        }
+    }
+    assert!(exists(&vfs, FIRST));
+}
+
+#[test]
+fn a_question_that_changed_while_open_is_flagged_and_not_answered() {
+    let (mut app, vfs, _root) = fixture(&[FIRST, SECOND]);
+    let id = delete(&app, &["/box"]);
+    let (first, path) = parked(&app, id);
+    review(&mut app, id);
+    app.shell
+        .dispatch_command(Command::ResolveReadOnly {
+            job: id,
+            decision: quickthorn_api::ReadOnlyDecision::Delete,
+            apply_to_all: false,
+            expected_generation: Some(first.generation),
+        })
+        .unwrap();
+    let second = wait(&app, id, |job| {
+        job.state == JobState::AwaitingDecision && job.generation != first.generation
+    });
+    let text = paint(&mut app);
+    assert!(text.contains("changed since review"), "{text}");
+    assert_eq!(key(&mut app, KeyCode::Char('d')), FeedOutcome::Ignored);
+    assert_unanswered(&app, id, &second);
+    assert!(exists(&vfs, other_of(&path)));
+    key(&mut app, KeyCode::Char('v'));
+    paint(&mut app);
+    key(&mut app, KeyCode::Char('d'));
+    wait(&app, id, |job| job.state.is_terminal());
+    assert!(!exists(&vfs, other_of(&path)));
+}
+
+#[test]
+fn job_details_name_the_read_only_item_instead_of_no_conflict() {
+    let (mut app, _vfs, _root) = fixture(&[FIRST]);
+    let id = delete(&app, &[FIRST]);
+    parked(&app, id);
+    app.route_resolved_command("queue.panel_open".into(), serde_json::Value::Null);
+    let list = paint(&mut app);
+    let actions = review(&mut app, id);
+    for text in [list, actions] {
+        assert!(text.contains(&format!("read-only: {FIRST}")), "{text}");
+        assert!(!text.contains("conflict: none"), "{text}");
+    }
+}

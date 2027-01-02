@@ -3,7 +3,8 @@
 # 2. A workspace `file.delete_permanent` of a folder with read-only files parks on the read-only
 #    question; `queue resolve-read-only --decision delete --all` removes everything.
 # Prints READONLY-LOOP-OK only after every assertion holds.
-$ErrorActionPreference = 'Stop'
+# Continue: PowerShell 5.1 turns native stderr into errors under Stop; checks below throw.
+$ErrorActionPreference = 'Continue'
 $worktree = (Resolve-Path "$PSScriptRoot/../../../..").Path
 $cli = Join-Path $worktree 'target/debug/quickthorn-cli.exe'
 if (-not (Test-Path $cli)) { throw "missing $cli (run the build-cli step first)" }
@@ -39,24 +40,21 @@ try {
     Assert-That ($LASTEXITCODE -eq 0) "delete --delete-read-only exits zero"
     Assert-That (-not (Test-Path -LiteralPath "$root/one")) "--delete-read-only removes the folder"
 
-    # 2. An interactive delete parks on the read-only question.
+    # 2. An interactive delete parks on the read-only question. A script has nobody to ask, so
+    #    the session stops with a non-zero exit that names the question; the job stays parked
+    #    in the queue journal for a later answer.
     $script = @'
 exec select.pattern {"pattern":"ro-folder"}
 exec file.delete_permanent {"confirmed":true}
-query-api "Jobs"
-quit
 '@
     $out = $script | & $cli workspace --root $root --queue $queue --no-auto-reconnect `
         --session-store "$stores/session.toml" --settings-store "$stores/settings.toml" `
         --hotlist-store "$stores/hotlist.toml" --connections-store "$stores/connections.toml" 2>&1 | Out-String
-    Assert-That ($LASTEXITCODE -eq 0) "workspace script exits zero: $out"
-    $jobsLine = ($out -split "`r?`n" | Where-Object { $_ -like 'result: {"Jobs"*' } | Select-Object -Last 1)
-    Assert-That ($null -ne $jobsLine) "workspace answered the Jobs query: $out"
-    $jobs = ($jobsLine.Substring('result: '.Length) | ConvertFrom-Json).Jobs
-    $parked = @($jobs | Where-Object { $_.state -eq 'AwaitingDecision' -and $_.decisions.ReadOnly })
-    Assert-That ($parked.Count -eq 1) "exactly one job is parked on a read-only question: $jobsLine"
-    $job = $parked[0].id
-    Assert-That (Test-Path -LiteralPath "$root/ro-folder") "nothing read-only is removed before the answer"
+    Assert-That ($LASTEXITCODE -ne 0) "a script cannot answer the parked delete: $out"
+    Assert-That ($out -match '(\d+) \(delete\) ended AwaitingDecision') "the delete job parked: $out"
+    $job = [int]$Matches[1]
+    Assert-That ($out -match 'resolve-read-only') "the stop names the read-only question: $out"
+    Assert-That (Test-Path -LiteralPath "$root/ro-folder/a.txt") "nothing read-only is removed before the answer"
 
     $shown = & $cli queue show $job --queue $queue 2>&1 | Out-String
     Assert-That ($shown -match 'read_only path=') "queue show prints the read-only question: $shown"

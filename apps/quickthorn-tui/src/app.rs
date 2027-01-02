@@ -791,6 +791,9 @@ pub struct App {
     /// Details/actions own their address even when the list changes.
     inspected_job: Option<JobInfo>,
     job_actions_body: Option<SafetyDialog>,
+    /// The read-only question (job, generation) the last frame showed in full
+    /// and still current; only that one takes an answer from the keys.
+    read_only_shown: Option<(JobId, u64)>,
     job_control_result: Option<String>,
     transfer_observation: Option<(JobId, Observation)>,
     /// Rendered issue version, committed only after the backend flush succeeds.
@@ -1027,6 +1030,7 @@ impl App {
             painted_job: None,
             inspected_job: None,
             job_actions_body: None,
+            read_only_shown: None,
             job_control_result: None,
             transfer_observation: None,
             rendered_issues: None,
@@ -7989,10 +7993,68 @@ impl App {
         }
         let job = self.jobs_control_observation()?;
         read_only_question(job)?;
-        Some(match conflict_job_command(job, key) {
-            Some(command) => self.run_job_command(command, "job.resolve_conflict"),
-            None => FeedOutcome::Ignored,
-        })
+        let answerable = is_text_input(event.modifiers, key)
+            && self.read_only_shown == Some((job.id, job.generation));
+        Some(
+            match conflict_job_command(job, key).filter(|_| answerable) {
+                Some(command) => self.run_job_command(command, "job.resolve_conflict"),
+                None => FeedOutcome::Ignored,
+            },
+        )
+    }
+
+    /// The Actions view of a read-only question: the item first, then every
+    /// answer below it. A terminal that cannot show both says so instead.
+    fn draw_read_only_actions(
+        &mut self,
+        frame: &mut Frame,
+        inner: Rect,
+        job: &JobInfo,
+        theme: &TuiTheme,
+    ) {
+        let Some(observed) = self.inspected_job.as_ref().or(Some(job)) else {
+            return;
+        };
+        let changed = observed.generation != job.generation
+            || read_only_question(observed) != read_only_question(job);
+        let warning = if changed {
+            "\nQuestion changed since review. v Review before choosing."
+        } else {
+            ""
+        };
+        let shown = (!changed).then_some((observed.id, observed.generation));
+        let head = format!("Actions #{}{warning}{}", job.id, read_only_facts(observed));
+        let current = job_detail_text(job)
+            .lines()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let controls = read_only_controls(observed);
+        let wrap = |text: &str| {
+            text.lines()
+                .flat_map(|line| presentation::wrap(line, usize::from(inner.width)))
+                .collect::<Vec<_>>()
+        };
+        let mut lines = wrap(&head);
+        let footer_rows = controls.lines().count();
+        let widest = controls.lines().map(str::len).max().unwrap_or(0);
+        if usize::from(inner.height) < lines.len() + footer_rows
+            || usize::from(inner.width) < widest
+        {
+            let notice = "Enlarge the terminal to review this read-only item · Esc Back";
+            let notice = wrap(notice).into_iter().map(Line::from).collect::<Vec<_>>();
+            frame.render_widget(Paragraph::new(notice).style(theme.warning), inner);
+            return;
+        }
+        lines.extend(wrap(&current));
+        let [body, footer] = ratatui::layout::Layout::vertical([
+            ratatui::layout::Constraint::Min(0),
+            ratatui::layout::Constraint::Length(footer_rows as u16),
+        ])
+        .areas(inner);
+        render_scrolled(frame, body, lines, &mut self.job_actions_body, theme);
+        frame.render_widget(Paragraph::new(controls).style(theme.warning), footer);
+        self.read_only_shown = shown;
     }
 
     /// History's own keys on its list: `f` status, `t` type, `/` path. Other
@@ -8850,6 +8912,7 @@ impl App {
         }
         self.poll_transfer();
         self.rendered_issues = None;
+        self.read_only_shown = None;
         let area = frame.area();
         self.palette_size.set((area.width, area.height));
         if self.queue_surface_visible() {
@@ -12955,8 +13018,6 @@ impl App {
                     } else {
                         "o/s/r/f: No parked conflict"
                     };
-                    let read_only_footer =
-                        read_only_question(observed).map(|_| read_only_controls(observed));
                     let mut facts = observed.parked_on.as_ref().map_or(String::new(), |facts| {
                         format!(
                             "\nObserved conflict, generation {}\nSource: {}\nDestination: {}\n{}",
@@ -13033,7 +13094,6 @@ impl App {
                             }
                         }
                     }
-                    facts.push_str(&read_only_facts(observed));
                     let changed =
                         if observed.generation != job.generation && observed.parked_on.is_some() {
                             "\nConflict changed since review. v Review before choosing."
@@ -13048,11 +13108,14 @@ impl App {
                     let inner = block.inner(area);
                     frame.render_widget(Clear, area);
                     frame.render_widget(block, area);
+                    if read_only_question(observed).is_some() {
+                        self.draw_read_only_actions(frame, inner, job, theme);
+                        return;
+                    }
                     let question_footer = observed
                         .parked_failure
                         .as_ref()
-                        .map(|_| format!("{failure_controls}\nv Review | Esc Back"))
-                        .or(read_only_footer);
+                        .map(|_| format!("{failure_controls}\nv Review | Esc Back"));
                     let footer_height = inner.height.min(
                         question_footer
                             .as_ref()
@@ -13076,25 +13139,7 @@ impl App {
                         .lines()
                         .flat_map(|line| presentation::wrap(line, usize::from(inner.width)))
                         .collect::<Vec<_>>();
-                    let scroll = if let Some(state) = &mut self.job_actions_body {
-                        state.page_rows = usize::from(body.height);
-                        state.max_scroll = lines.len().saturating_sub(state.page_rows);
-                        state.scroll = state.scroll.min(state.max_scroll);
-                        state.scroll
-                    } else {
-                        0
-                    };
-                    frame.render_widget(
-                        Paragraph::new(
-                            lines
-                                .into_iter()
-                                .skip(scroll)
-                                .map(Line::from)
-                                .collect::<Vec<_>>(),
-                        )
-                        .style(theme.primary),
-                        body,
-                    );
+                    render_scrolled(frame, body, lines, &mut self.job_actions_body, theme);
                     let controls = if let Some(controls) = question_footer {
                         controls
                     } else if inner.width < 60 {
@@ -14961,6 +15006,43 @@ fn failure_controls(job: &JobInfo) -> String {
     .join("\n")
 }
 
+/// Paint wrapped `lines` from the body's scroll position, clamped to `area`.
+fn render_scrolled(
+    frame: &mut Frame,
+    area: Rect,
+    lines: Vec<String>,
+    state: &mut Option<SafetyDialog>,
+    theme: &TuiTheme,
+) {
+    let scroll = state.as_mut().map_or(0, |state| {
+        state.page_rows = usize::from(area.height);
+        state.max_scroll = lines.len().saturating_sub(state.page_rows);
+        state.scroll = state.scroll.min(state.max_scroll);
+        state.scroll
+    });
+    let lines = lines
+        .into_iter()
+        .skip(scroll)
+        .map(Line::from)
+        .collect::<Vec<_>>();
+    frame.render_widget(Paragraph::new(lines).style(theme.primary), area);
+}
+
+/// The detail line's last field: the read-only item a delete asks about, else
+/// whether a collision is waiting.
+fn parked_label(job: &JobInfo) -> String {
+    if let Some(question) = read_only_question(job) {
+        let path = presentation::escape(question.path.as_str());
+        return format!("read-only: {path}");
+    }
+    let waiting = if job.parked_on.is_some() {
+        "waiting"
+    } else {
+        "none"
+    };
+    format!("conflict: {waiting}")
+}
+
 fn job_detail_text(job: &JobInfo) -> String {
     if let Some(audit) = &job.elevation {
         let status = audit.consent.as_ref().map_or_else(
@@ -15010,7 +15092,7 @@ fn job_detail_text(job: &JobInfo) -> String {
         )
     });
     format!(
-        "#{} {} [{}] — {progress}\nfailures: {}  skipped: {}  recovery: {}  conflict: {}{conflict}",
+        "#{} {} [{}] — {progress}\nfailures: {}  skipped: {}  recovery: {}  {}{conflict}",
         job.id,
         job.verb,
         job_state_marker(job),
@@ -15021,11 +15103,7 @@ fn job_detail_text(job: &JobInfo) -> String {
         } else {
             "no"
         },
-        if job.parked_on.is_some() {
-            "waiting"
-        } else {
-            "none"
-        },
+        parked_label(job),
     )
 }
 
