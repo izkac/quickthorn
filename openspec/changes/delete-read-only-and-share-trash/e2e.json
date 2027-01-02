@@ -1,0 +1,17 @@
+{
+  "change": "delete-read-only-and-share-trash",
+  "notApplicable": null,
+  "steps": [
+    {
+      "name": "build-cli",
+      "cmd": "python scripts/speed/turn.py cargo build -p quickthorn-cli --jobs 2",
+      "timeoutMs": 3600000
+    },
+    {
+      "name": "read-only-delete-loop",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File openspec/changes/delete-read-only-and-share-trash/e2e/read-only-delete.ps1",
+      "expect": "READONLY-LOOP-OK",
+      "timeoutMs": 600000
+    }
+  ]
+}

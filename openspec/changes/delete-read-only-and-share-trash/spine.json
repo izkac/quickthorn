@@ -1,0 +1,24 @@
+{
+  "change": "delete-read-only-and-share-trash",
+  "notApplicable": null,
+  "rows": [
+    {
+      "capability": "operation-engine: Read-only targets of a permanent delete follow the job's read-only policy",
+      "library": "crates/quickthorn-ops/src/runner.rs (remove_entry) + engine read-only parking/resolution",
+      "runtimeOwner": "operation engine worker running Delete/DeleteChildren jobs submitted by core file.delete_permanent, the no-trash part of file.trash, and quickthorn-cli delete",
+      "writes": "removed/skipped items, parked read-only question and standing answer in the job journal",
+      "reads": "item metadata read-only flag after a refused removal",
+      "uiConsumer": "desktop queue read-only card, TUI read-only dialog, quickthorn-cli queue resolve-read-only and queue inspection",
+      "evidence": "openspec/changes/delete-read-only-and-share-trash/e2e.json (forge e2e run) + quickthorn-ops read-only policy tests"
+    },
+    {
+      "capability": "os-trash: On Windows, network shares have no trash",
+      "library": "crates/quickthorn-platform/src/trash (Windows has_no_trash classification)",
+      "runtimeOwner": "core file.trash dispatch (workspace/commands.rs delete_to_trash via NoTrashFolders)",
+      "writes": "TrashPermanentFallback confirmation refusal, then a permanent Delete job instead of a Trash job",
+      "reads": "target folder path and Windows drive type",
+      "uiConsumer": "desktop ConfirmDeletePrompt permanent-fallback wording, TUI trash confirmation",
+      "evidence": "quickthorn-platform classification table test + quickthorn-core file.trash no-trash file/folder test"
+    }
+  ]
+}

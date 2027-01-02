@@ -1,0 +1,108 @@
+<!-- forge-brief-specs-hash:e884a2cce4cb7bcb -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brief: ask before deleting read-only files, and no "Move to Trash" on network shares</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d1d1f; background: #fff; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; }
+  h1 { font-size: 1.5rem; margin-bottom: .3rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
+  code { background: #f2f2f4; padding: 0 .25rem; border-radius: 3px; }
+  .tldr { background: #f5f8ff; border-left: 4px solid #3b6fd8; padding: .6rem 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #e5e5e5; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<h1>Ask before deleting read-only files; no "Move to Trash" on network shares</h1>
+<p>Quickthorn change <code>delete-read-only-and-share-trash</code></p>
+
+<h2>TL;DR</h2>
+<p class="tldr">Deleting read-only files now asks "this file is read-only, delete it anyway?"
+with answers that can cover the whole job, as in Total Commander, instead of ending with a
+list of "Access denied" errors. On Windows, pressing F8 on a network share warns straight away
+that the items will be permanently deleted, because Windows has no Recycle Bin there.</p>
+
+<h2>What you'll get</h2>
+<ul>
+  <li>When a delete reaches a read-only file or folder it pauses and asks, naming the item.
+    Answers: <b>Delete</b>, <b>Delete all read-only</b>, <b>Skip</b>, <b>Skip all read-only</b>,
+    <b>Cancel</b>.</li>
+  <li>"Delete" clears the read-only flag and deletes. If the delete still fails, the flag is put
+    back, so nothing is left half-changed.</li>
+  <li>The "all" answers apply to the rest of that job only, and still apply if the job is
+    resumed after a restart.</li>
+  <li>The question behaves like the "file already exists" card: other jobs keep running, and
+    Esc hides it without deciding.</li>
+  <li>F8 on <code>\\server\share</code> or a mapped network drive shows the
+    "will be permanently deleted" warning for files and folders alike. It no longer offers a
+    Recycle Bin that would then fail.</li>
+  <li>The same in the terminal app and the command line.</li>
+</ul>
+
+<h2>How it works</h2>
+<p>The delete job already stops and waits for an answer when a copy meets an existing file.
+Read-only items get a question of the same kind. Each delete job carries a choice made when it
+starts (ask, delete, skip or fail). The desktop and terminal app choose "ask". Older jobs and
+the command line choose "fail", which is exactly today's behaviour. The engine only looks at
+the read-only flag after Windows has refused a delete, so normal deletes cost nothing extra.</p>
+<pre class="mermaid">
+flowchart LR
+  A[Delete an item] -->|removed| B[Next item]
+  A -->|refused| C{Read-only?}
+  C -->|no| D[Ordinary error, as today]
+  C -->|yes| E{Job's choice}
+  E -->|ask| F[Pause: Delete / Delete all / Skip / Skip all / Cancel]
+  E -->|delete| G[Clear flag, delete; restore flag if it still fails]
+  E -->|skip| H[Leave it, mark skipped]
+  E -->|fail| I[Mark failed: read-only]
+  F --> G
+  F --> H
+</pre>
+<p>For network shares, the check "does this place have a Recycle Bin?" now has a Windows
+answer. A <code>\\server\share</code> path or a network drive letter means no. This is read
+from the path alone, so a slow or unreachable server can't make the app hang.</p>
+
+<h2>What changes for you</h2>
+<table>
+  <tr><th>Where</th><th>Before</th><th>After</th></tr>
+  <tr><td>Desktop / terminal app, delete with read-only files</td><td>Job ends with "Access denied" per file</td><td>Pauses and asks; "Delete all read-only" finishes the job</td></tr>
+  <tr><td>F8 on a network share</td><td>"Move to Trash?", then the move fails</td><td>"Will be permanently deleted" warning up front</td></tr>
+  <tr><td><code>quickthorn-cli delete</code></td><td>Read-only files fail</td><td>Same by default, with a clearer "read-only" reason; <code>--delete-read-only</code> deletes them</td></tr>
+  <tr><td><code>quickthorn-cli queue</code></td><td>—</td><td>New <code>resolve-read-only &lt;JOB&gt; --decision delete|skip [--all]</code></td></tr>
+</table>
+
+<h2>Risks and open questions</h2>
+<ul>
+  <li>A Documents folder redirected to a server could use the Recycle Bin, but will be treated as
+    having none. You get the warning and can still cancel.</li>
+  <li>Skipping a read-only file means its folder can't be removed; that folder then fails with
+    "folder is not empty", as in Total Commander.</li>
+  <li>This touches the shared contract between the engine and all three frontends, so the plan
+    includes an independent review of that part.</li>
+</ul>
+
+<h2>Out of scope</h2>
+<ul>
+  <li>A setting to always delete, or never delete, read-only files without asking.</li>
+  <li>Asking about files blocked by server permissions rather than the read-only flag.</li>
+  <li>Any change to moves between drives, or to moving items into the Recycle Bin.</li>
+</ul>
+
+<h2>Work overview</h2>
+<table>
+  <tr><th>Group</th><th>What</th><th>Tasks</th></tr>
+  <tr><td>1. Contract</td><td>New question, answer and job choice shared by all frontends</td><td>2</td></tr>
+  <tr><td>2. Engine</td><td>Detect read-only refusals, pause, delete/skip, remember "all" answers</td><td>3</td></tr>
+  <tr><td>3. Platform and workspace</td><td>Windows network-share rule; interactive deletes ask</td><td>2</td></tr>
+  <tr><td>4. Command line</td><td>New flag and answer command; docs</td><td>2</td></tr>
+  <tr><td>5. Desktop</td><td>The question card</td><td>1</td></tr>
+  <tr><td>6. Terminal app</td><td>The question dialog</td><td>1</td></tr>
+  <tr><td>7. Product loop</td><td>End-to-end run on real read-only files</td><td>1</td></tr>
+</table>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>
