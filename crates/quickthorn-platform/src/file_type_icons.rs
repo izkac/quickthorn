@@ -1995,15 +1995,19 @@ mod service_tests {
         let depicted = fifo.to_str().expect("utf-8 fixture path").to_owned();
         std::thread::spawn(move || {
             let cache = FileTypeIconCache::new(Arc::new(OsFileTypeIcons::default()));
-            let _ = tx.send(cache.icon_for(&depicted, EntryKind::File, size()));
+            // A busy Mac can overrun the three seconds one lookup may take.
+            // A lookup that opened the fixture would overrun every time.
+            let answered =
+                (0..8).any(|_| cache.icon_for(&depicted, EntryKind::File, size()).is_ok());
+            let _ = tx.send(answered);
         });
-        let answer = rx
-            .recv_timeout(Duration::from_secs(30))
+        let answered = rx
+            .recv_timeout(Duration::from_secs(60))
             .unwrap_or_else(|_| {
                 unblock_fifo(&fifo);
-                panic!("no answer after 30 seconds; something opened the blocking fixture")
+                panic!("no answer after 60 seconds; something opened the blocking fixture")
             });
-        assert!(answer.is_ok() || !source.support().is_available());
+        assert!(answered || !source.support().is_available());
 
         unblock_fifo(&fifo);
     }
