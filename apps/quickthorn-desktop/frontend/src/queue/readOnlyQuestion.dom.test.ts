@@ -94,6 +94,7 @@ it.each([["delete", ["Skip", "Skip all read-only", "Cancel"]], ["skip", ["Delete
     const host = open("card", job, queue);
     expect(labels(host)).toEqual(expected);
     expect(host.textContent).toContain(reason);
+    expect(host.textContent!.includes("S Skip")).toBe(key !== "skip");
   });
 
 it("5.1 a refused answer stays on the card with its message", async () => {

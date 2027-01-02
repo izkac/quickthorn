@@ -183,7 +183,7 @@ export function ConflictCard(props: ConflictCardProps) {
             </header>
             <Show when={!readOnly} fallback={<>
               <ReadOnlyQuestion job={job} onResolve={props.onResolveReadOnly} onCancel={props.onCancel} onPending={keepFocusWhilePending} />
-              <p class="conflict-card__body">S Skip · A Skip all · Esc Dismiss</p>
+              <p class="conflict-card__body">{readOnlyOf(job)?.decisions.skip === "Available" ? "S Skip · A Skip all · " : ""}Esc Dismiss</p>
             </>}>
             <Show when={job.parked_failure} fallback={<>
             <p class="conflict-card__body">{formatConflictBody(collision())}</p>
