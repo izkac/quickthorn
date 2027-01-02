@@ -230,7 +230,7 @@ export function AccentColorSetting(props: AccentColorSettingProps) {
 
   return (
     <>
-      <div class="appearance-choice appearance-choice--wraps">
+      <div class="appearance-choice">
         <div class="appearance-choice__copy">
           <p class="appearance-choice__label">Accent color: {label()}</p>
           <p class="appearance-choice__help">Marks the active pane, the current file and keyboard focus.</p>

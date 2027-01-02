@@ -464,7 +464,16 @@ function VcsQuickActionsCard(props: {
             {detectedSummary()}
           </p>
         </div>
-        <div class="vcs-card__controls">
+        <div class="settings-row__control">
+          <button
+            type="button"
+            class="shell-overlay__btn settings-reset-btn"
+            aria-label="Reset Quick VCS actions to default"
+            disabled={busy() || !props.onChange || enabled() === true}
+            onClick={() => void save(true)}
+          >
+            Reset to default
+          </button>
           <input
             ref={input}
             id={id}
@@ -480,15 +489,6 @@ function VcsQuickActionsCard(props: {
             }}
             onChange={(event) => void save(event.currentTarget.checked)}
           />
-          <button
-            type="button"
-            class="shell-overlay__btn settings-reset-btn"
-            aria-label="Reset Quick VCS actions to default"
-            disabled={busy() || !props.onChange || enabled() === true}
-            onClick={() => void save(true)}
-          >
-            Reset to default
-          </button>
         </div>
       </div>
       <Show when={error()}>

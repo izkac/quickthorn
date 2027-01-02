@@ -434,7 +434,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
       <h3 class="settings-overlay__panel-title">Appearance</h3>
       <p class="settings-overlay__panel-copy">Make Quickthorn comfortable for the way you work.</p>
       <SampleListing accent={accentPreview()} />
-      <div class="appearance-choice appearance-choice--wraps">
+      <div class="appearance-choice">
         <div class="appearance-choice__copy">
           <p class="appearance-choice__label">Style</p>
           <p class="appearance-choice__help">Changes the colors, controls and default accent for every theme.</p>
@@ -509,7 +509,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
       </Show>
       <Show when={error()}>{(text) => <p class="shell-overlay__error">{text()}</p>}</Show>
       <Show when={theme() === "system"}>
-        <div class="appearance-choice appearance-choice--wraps appearance-choice--under-tiles">
+        <div class="appearance-choice appearance-choice--under-tiles">
           <div class="appearance-choice__copy">
             <p class="appearance-choice__label">When your device is dark</p>
             <p class="appearance-choice__help">System uses {themeLabel("light", background())} when your device is light.</p>
@@ -649,7 +649,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
           </div>
           <Show when={cursorStyle()} fallback={<p class="shell-overlay__loading">Loading…</p>}>
             <div
-              class="appearance-segmented appearance-segmented--wide"
+              class="appearance-segmented"
               role="radiogroup"
               aria-label="Active row"
               data-testid="appearance-cursor-style-list"
@@ -685,7 +685,7 @@ export function AppearanceSection(props: AppearanceSectionProps) {
           </div>
           <Show when={selectionStyle()} fallback={<p class="shell-overlay__loading">Loading…</p>}>
             <div
-              class="appearance-segmented appearance-segmented--wide"
+              class="appearance-segmented"
               role="radiogroup"
               aria-label="Selected rows"
               data-testid="appearance-selection-style-list"

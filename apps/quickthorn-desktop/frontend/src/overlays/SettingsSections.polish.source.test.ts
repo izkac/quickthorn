@@ -39,11 +39,10 @@ describe("Tools and General drop the old stacked-listbox idiom", () => {
   }
 });
 
-describe("base.css carries the new switch and wide-segmented rules", () => {
-  it("defines .settings-switch, its :checked state, and .appearance-segmented--wide", () => {
+describe("base.css carries the switch and control-group rules", () => {
+  it("defines .settings-switch and its :checked state", () => {
     expect(css).toMatch(/\.settings-switch\s*\{/);
     expect(css).toMatch(/\.settings-switch:checked\s*\{/);
-    expect(css).toMatch(/\.appearance-segmented--wide\s*\{/);
   });
 
   it("keeps per-setting Reset to default buttons single-line and stops selects from crushing them", () => {

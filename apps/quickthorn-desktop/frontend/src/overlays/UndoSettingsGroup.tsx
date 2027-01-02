@@ -29,6 +29,9 @@ function UndoLimitRow(props: {
         <p class="appearance-choice__help" id={`${id}-help`}>{copy.help}</p>
       </div>
       <div class="history-settings__control">
+        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${copy.label} to default`}
+          disabled={props.busy || props.stored === UNDO_DEFAULTS[props.field]}
+          onClick={() => commit(String(UNDO_DEFAULTS[props.field]))}>Reset to default</button>
         <input id={id} class="shell-overlay__filter history-settings__number" type="text" inputmode="numeric"
           autocomplete="off" data-setting-id={copy.id} aria-describedby={`${id}-help ${id}-unit`}
           aria-invalid={props.error ? "true" : undefined} aria-busy={props.busy} value={text()}
@@ -40,9 +43,6 @@ function UndoLimitRow(props: {
           }}
           onChange={() => props.onCommit(text())} />
         <span class="history-settings__unit" id={`${id}-unit`}>{copy.unit}</span>
-        <button type="button" class="shell-overlay__btn settings-reset-btn" aria-label={`Reset ${copy.label} to default`}
-          disabled={props.busy || props.stored === UNDO_DEFAULTS[props.field]}
-          onClick={() => commit(String(UNDO_DEFAULTS[props.field]))}>Reset to default</button>
       </div>
     </div>
     <Show when={props.error}>{message =>

@@ -386,7 +386,7 @@ export function ToolsSection() {
               type="text"
               class="shell-overlay__filter settings-editor__rule-ext-input"
               aria-label="File extensions"
-              placeholder="Extensions (e.g. rs, toml, md)"
+              placeholder="rs, toml, md"
               data-testid="tools-editor-rule-extensions"
               value={ruleExtensionsDraft()}
               disabled={savingRules()}
@@ -534,7 +534,7 @@ export function ToolsSection() {
             <input id="tools-shell" class="shell-overlay__filter" type="text" autocomplete="off" spellcheck={false}
               data-testid="tools-shell" aria-describedby="tools-shell-help" placeholder="Automatic"
               value={shellDraft()} onInput={event => shell.setDraft(event.currentTarget.value)} />
-            <button type="submit" class="shell-overlay__action" data-testid="tools-shell-save"
+            <button type="submit" class="shell-overlay__btn shell-overlay__btn--primary" data-testid="tools-shell-save"
               disabled={shellDraft() === shellStored()}>Save shell</button>
           </div>
         </form>
