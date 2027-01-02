@@ -490,6 +490,83 @@ fn activate_on_synthetic_parent_navigates_up() {
     assert!(launcher.launched().is_empty());
 }
 
+/// Double-clicking `..` in a folder whose listing changed after it was drawn
+/// still goes up: the desktop sometimes ignored the double-click because the
+/// rendered generation was one behind.
+#[test]
+fn parent_row_activation_survives_a_listing_change_since_render() {
+    let vfs = FakeVfs::builder()
+        .dir("/a")
+        .dir("/a/b")
+        .file("/a/b/one.txt", 1)
+        .file("/a/b/two.txt", 2)
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/a/b", "/right");
+    let registry = build_registry().expect("registry");
+    let rendered = window(&ws);
+    exec(
+        &mut ws,
+        &registry,
+        "view.sort",
+        json!({ "key": "Size", "direction": "Desc" }),
+    );
+    assert_ne!(
+        window(&ws).generation,
+        rendered.generation,
+        "sort must move the generation"
+    );
+    exec(
+        &mut ws,
+        &registry,
+        "file.activate",
+        json!({
+            "index": 0,
+            "generation": rendered.generation,
+            "source_id": rendered.source_id,
+            "pane": "left",
+        }),
+    );
+    let file = ws.column(PaneSide::Left).active().file().expect("file");
+    wait_listing(file.session());
+    assert_eq!(file.path(), &vp("/a"));
+}
+
+/// Double-clicking the `..` row again and again climbs one folder each time.
+#[test]
+fn repeated_mouse_activation_of_parent_row_keeps_climbing() {
+    let vfs = FakeVfs::builder()
+        .dir("/a")
+        .dir("/a/b")
+        .dir("/a/b/c")
+        .dir("/a/b/c/d")
+        .dir("/a/b/c/d/e")
+        .dir("/a/b/c/d/e/f")
+        .file("/a/b/c/d/e/f/leaf.txt", 1)
+        .dir("/right")
+        .build();
+    let mut ws = fake_workspace(vfs, "/a/b/c/d/e/f", "/right");
+    let registry = build_registry().expect("registry");
+    for expected in ["/a/b/c/d/e", "/a/b/c/d", "/a/b/c", "/a/b", "/a"] {
+        let rendered = window(&ws);
+        exec(&mut ws, &registry, "cursor.to", json!({ "index": 0 }));
+        exec(
+            &mut ws,
+            &registry,
+            "file.activate",
+            json!({
+                "index": 0,
+                "generation": rendered.generation,
+                "source_id": rendered.source_id,
+                "pane": "left",
+            }),
+        );
+        let file = ws.column(PaneSide::Left).active().file().expect("file");
+        wait_listing(file.session());
+        assert_eq!(file.path(), &vp(expected));
+    }
+}
+
 /// Find-result file hit: reveal parent and land cursor (`jump_find` contract).
 #[test]
 fn activate_on_find_file_hit_reveals_parent_and_lands_cursor() {

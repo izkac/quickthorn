@@ -150,7 +150,7 @@ Moving the cursor or toggling selection SHALL update the rendered window without
 - **THEN** the panel shows the new cursor row and does not recreate the pane chrome solely to apply that update
 
 ### Requirement: The mouse places the cursor
-A plain single click on a row SHALL dispatch `cursor.to` with that row's view index; when the click lands in the inactive pane, the shell SHALL switch the active pane first because the index-addressed command acts on core's active pane. A Ctrl-click SHALL dispatch core's toggle-at-index selection command. A Shift-click SHALL dispatch core's inclusive range-to-index command, with Ctrl+Shift requesting additive range behavior. A double-click SHALL dispatch shared `file.activate` with the clicked row’s source identity, generation and view index so core validates the target and places its cursor coherently. It SHALL activate that one item exactly once, independent of marked batch sources. Checkbox, menu and active editor events SHALL NOT also activate the row.
+A plain single click on a row SHALL dispatch `cursor.to` with that row's view index; when the click lands in the inactive pane, the shell SHALL switch the active pane first because the index-addressed command acts on core's active pane. A Ctrl-click SHALL dispatch core's toggle-at-index selection command. A Shift-click SHALL dispatch core's inclusive range-to-index command, with Ctrl+Shift requesting additive range behavior. A double-click SHALL dispatch shared `file.activate` with the clicked row’s source identity, generation and view index so core validates the target and places its cursor coherently. The synthetic parent row SHALL be checked by source identity only: it stays pinned at index 0, so a listing that changed since it was drawn (the generation moved on) SHALL NOT refuse a double-click on it. It SHALL activate that one item exactly once, independent of marked batch sources. Checkbox, menu and active editor events SHALL NOT also activate the row.
 
 Pointer hover alone MUST remain visually passive: it SHALL NOT add a row highlight or change the core cursor, selection, or active pane. Keyboard navigation MUST continue to show one unambiguous core cursor while the pointer remains over any row.
 
@@ -163,6 +163,10 @@ The frontend MUST forward the index and modifier intent but MUST NOT hold a rang
 #### Scenario: Click places the cursor
 - **WHEN** the user clicks a row in the active pane without a selection modifier
 - **THEN** the cursor lands on that row and existing selection membership is unchanged
+
+#### Scenario: Double-click on the parent row in a changing folder
+- **WHEN** the user double-clicks the parent row after the folder's listing changed since the row was drawn
+- **THEN** the pane goes up one folder instead of refusing a stale generation
 
 #### Scenario: Click in the inactive pane switches first
 - **WHEN** the user clicks a row in the inactive pane
